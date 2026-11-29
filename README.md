@@ -284,6 +284,13 @@ Gemeinsam entscheiden, was ihr schaut (1–12 Spieler).
 - Datenbank: rund 510 Filme und Serien (alle MCU-Filme bis 2025, alle Star-Wars- und Harry-Potter-Filme samt Ablegern und Serien) in `src/games/kino/data/` (Titel und Jahre sind Fakten, die Beschreibungen eigene Kurzfassungen).
 - **Cover:** Alle Karten zeigen das Cover von TMDB, der Titel steht darunter. Die Cover-Pfade sind vorab geholt und liegen in `src/games/kino/data/posters.ts` – die App braucht dafür keinen Schlüssel, die Bilder lädt der Browser direkt von image.tmdb.org. Neue Titel nachtragen: `TMDB_API_KEY=… npm run posters` (Lesezugriffstoken oder API-Schlüssel von themoviedb.org). Optional kann der Server mit `TMDB_API_KEY` Titel ohne gespeicherten Pfad auch live nachschlagen. Fehlt ein Bild, erscheint eine gezeichnete Ersatzkarte. *This product uses the TMDB API but is not endorsed or certified by TMDB.*
 
+### Was ist das?
+Ein Bild taucht auf dem TV auf und wird langsam klarer – wer es zuerst erkennt, holt die meisten Punkte (100 → 10, +25 für die erste Person). Falsche Tipps steigen als durchgestrichene Blasen über den Bildschirm.
+- **Enthüllung:** Verschwommen, Ganz nah (Zoom), Pixel, Kacheln, Taschenlampe, Silhouette – oder **Mix** (jede Runde anders).
+- **Antworten:** *Tippen* (beliebig oft, Tippfehler und andere Namen wie „Rüebli“ zählen, „knapp daneben“-Hinweis) oder *Auswahl* (4 Antworten, ein Versuch).
+- **Kategorien:** Tiere, Essen & Trinken, Dinge, Natur & Wetter, Fahrzeuge, Sport & Freizeit (gut 160 Emojis, vom Gerät gezeichnet) und **Filme & Serien** (Cover aus dem Couch-Match-Katalog über TMDB).
+- Einstellbar: 3–30 Bilder, 10–60 Sekunden pro Bild. Ab 1 Person spielbar.
+
 ### Schach
 
 Klassisches Schach zu zweit, alle anderen schauen zu.
