@@ -61,6 +61,8 @@ export class WortEngine implements GameEngine<WortPublicState, WortPrivateState>
     return this.word;
   }
 
+  private typing = '';
+
   getPublicState(): WortPublicState {
     const boards: WortPublicState['boards'] = {};
     for (const [id, b] of this.boards)
@@ -73,7 +75,15 @@ export class WortEngine implements GameEngine<WortPublicState, WortPrivateState>
       boards,
       reveal: this.reveal,
       scores: Object.fromEntries(this.scores),
+      solo: this.soloState(),
     };
+  }
+
+  /** allein gibt es nichts zu verbergen: der Fernseher zeigt mit */
+  private soloState(): WortPublicState['solo'] {
+    if (this.boards.size !== 1) return null;
+    const [b] = this.boards.values();
+    return { guesses: [...b!.guesses], typing: this.typing };
   }
 
   getPrivateState(playerId: PlayerId): WortPrivateState {
@@ -82,7 +92,18 @@ export class WortEngine implements GameEngine<WortPublicState, WortPrivateState>
   }
 
   handleAction(playerId: PlayerId, type: string, payload: unknown): void {
-    if (this.finished || this.phase !== 'play' || type !== 'guess') return;
+    if (this.finished || this.phase !== 'play') return;
+    if (type === 'typing') {
+      // laufende Eingabe – nur allein relevant (sonst würde sie verraten)
+      if (this.boards.size !== 1 || !this.boards.has(playerId)) return;
+      const raw = (payload && typeof payload === 'object' ? (payload as Record<string, unknown>).text : '') ?? '';
+      const text = String(raw).toUpperCase().replace(/[^A-ZÄÖÜ]/g, '').slice(0, 5);
+      if (text === this.typing) return;
+      this.typing = text;
+      this.ctx.publishState();
+      return;
+    }
+    if (type !== 'guess') return;
     const b = this.boards.get(playerId);
     if (!b || b.solved || b.guesses.length >= MAX_GUESSES) return;
     const data = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
@@ -93,6 +114,7 @@ export class WortEngine implements GameEngine<WortPublicState, WortPrivateState>
       return;
     }
     this.errors.delete(playerId);
+    this.typing = '';
     const marks = scoreGuess(guess, this.word);
     b.guesses.push(guess);
     b.marks.push(marks);
@@ -110,6 +132,7 @@ export class WortEngine implements GameEngine<WortPublicState, WortPrivateState>
 
   private startRound() {
     this.round++;
+    this.typing = '';
     if (!this.deck.length) this.deck = shuffle(answers());
     this.word = this.deck.pop()!;
     this.boards.clear();

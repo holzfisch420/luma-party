@@ -144,6 +144,8 @@ describe('Spielmenü', () => {
     expect(host.room!.menu).toBeNull();
     host.socket.emit('room:backToLauncher');
     await host.waitFor(() => host.room!.phase === 'lobby');
+    // nach dem Spiel zurück auf den Titelbildschirm desselben Spiels
+    expect(host.room!.menu).toEqual({ gameId: 'plopp', view: 'title' });
     host.socket.emit('room:openMenu', { gameId: 'wort' });
     await host.waitFor(() => host.room!.menu?.gameId === 'wort');
     host.socket.emit('room:closeMenu');

@@ -26,6 +26,11 @@ export function WortController({ me, state, sendAction }: Props) {
 
   // neue Runde / angenommener Versuch: Eingabe leeren
   useEffect(() => setCurrent(''), [pub.round, guesses.length]);
+  // allein am Rätseln → Buchstaben live auf den Fernseher schicken
+  const solo = Object.keys(pub.boards).length === 1;
+  useEffect(() => {
+    if (solo && pub.phase === 'play') sendAction('typing', { text: current });
+  }, [current, solo, pub.phase]);
 
   // Fehler (unbekanntes Wort): wackeln
   const lastError = useRef<number | null>(null);

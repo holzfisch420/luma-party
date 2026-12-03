@@ -99,4 +99,19 @@ describe('Wortknacker', () => {
     expect(s.pub().round).toBe(2);
     expect(s.engine.secret).not.toBe(first);
   });
+
+  it('allein: Fernseher sieht Buchstaben und Live-Eingabe; zu zweit bleibt alles geheim', () => {
+    const solo = setup(1);
+    solo.engine.start();
+    solo.engine.handleAction('p0', 'typing', { text: 'kat' });
+    expect(solo.pub().solo).toEqual({ guesses: [], typing: 'KAT' });
+    solo.engine.handleAction('p0', 'typing', { text: 'kat<b>zehn' }); // nur Buchstaben, max. 5
+    expect(solo.pub().solo!.typing).toBe('KATBZ');
+    solo.engine.handleAction('p0', 'guess', { word: 'katze' });
+    expect(solo.pub().solo).toEqual({ guesses: ['KATZE'], typing: '' });
+    const duo = setup(2);
+    duo.engine.start();
+    duo.engine.handleAction('p0', 'typing', { text: 'kat' });
+    expect(duo.pub().solo).toBeNull();
+  });
 });

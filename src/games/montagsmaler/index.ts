@@ -32,7 +32,8 @@ export const montagsmalerModule: ClientGameModule<MontagsmalerPublicState, Monta
     'Alle anderen raten über ihr Smartphone – die Zeichnung erscheint live auf dem TV.',
     'Je schneller du richtig rätst, desto mehr Punkte. Der Zeichner punktet mit.',
   ],
-  spectating: ({ public: p }, me) => !p.scores.some((s) => s.playerId === me),
+  // nicht dabei – oder hat das Wort schon erraten und wartet: dann Emotes schicken
+  spectating: ({ public: p }, me) => !p.scores.some((s) => s.playerId === me) || (p.phase === 'drawing' && p.drawerId !== me && p.correctGuesses.some((g) => g.playerId === me)),
   TitleScreen: MontagsmalerTitleScreen,
   menu: {
     items: [

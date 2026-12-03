@@ -433,6 +433,9 @@ export class Room implements SessionHost {
   }
 
   backToLauncher(): void {
+    // zurück auf den Titelbildschirm des gerade gespielten Spiels
+    const gameId = this.session?.gameId ?? this.results?.gameId ?? this.selectedGameId;
+    if (getGameMeta(gameId)) this.menu = { gameId, view: 'title' };
     this.session?.dispose();
     this.session = null;
     this.phase = 'lobby';

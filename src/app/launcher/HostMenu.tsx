@@ -18,7 +18,7 @@ export function HostMenu({ room, open, onClose, onNewRoom }: { room: RoomSnapsho
           <Toggle checked={room.hostHasControl} onChange={(enabled) => socket.emit('room:setHostControl', { enabled })} label="Host-Steuerung" />
         </SettingRow>
         {room.phase !== 'lobby' && (
-          <SettingRow label={<span className="flex items-center gap-2"><Square className="size-4" /> Spiel beenden</span>} hint="Zurück zum Home-Menü (Punkte gehen verloren)">
+          <SettingRow label={<span className="flex items-center gap-2"><Square className="size-4" /> Spiel beenden</span>} hint="Zurück zum Titelbildschirm (Punkte gehen verloren)">
             <Button size="sm" variant="danger" onClick={() => { socket.emit('room:backToLauncher'); onClose(); }}>Beenden</Button>
           </SettingRow>
         )}

@@ -103,7 +103,7 @@ export function WortHostView({ room, state }: HostViewProps<WortPublicState>) {
                 <span className="max-w-[10rem] truncate font-stage text-xl font-black">{nameOf(room, id)}</span>
                 <span className="ml-auto font-typewriter text-lg">{pub.scores[id] ?? 0} P.</span>
               </div>
-              <Board marks={b.marks} letters={reveal?.guesses[id]} size={tile} gap={Math.max(3, tile * 0.1)} />
+              <Board marks={b.marks} letters={reveal?.guesses[id] ?? pub.solo?.guesses} current={pub.solo?.typing} showCurrent={!!pub.solo && pub.phase === 'play' && !b.solved && !b.failed} size={pub.solo ? Math.round(tile * 1.35) : tile} gap={Math.max(3, tile * 0.1)} />
               <div className="h-7 font-typewriter text-base">
                 {gained ? (
                   <span className="bg-[#2f7d4f] px-2 py-0.5 text-[#f6efdc]">+{gained} Punkte</span>

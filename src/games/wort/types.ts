@@ -21,6 +21,8 @@ export interface WortPublicState {
   /** nach der Runde: Lösung, alle Versuche mit Buchstaben und Punkte */
   reveal: { word: string; guesses: Record<PlayerId, string[]>; gained: Record<PlayerId, number> } | null;
   scores: Record<PlayerId, number>;
+  /** nur wenn eine Person allein spielt: Versuche mit Buchstaben und die laufende Eingabe für den Fernseher */
+  solo: { guesses: string[]; typing: string } | null;
 }
 
 export interface WortPrivateState {
