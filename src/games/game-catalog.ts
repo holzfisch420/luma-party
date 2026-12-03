@@ -18,8 +18,9 @@ import { schachMeta } from './schach/game-config';
 import { muehleMeta } from './muehle/game-config';
 import { kinoMeta } from './kino/game-config';
 import { wasMeta } from './wasistdas/game-config';
+import { wessenMeta } from './wessen/game-config';
 
-export const GAME_CATALOG: GameMeta[] = [montagsmalerMeta, vollmondMeta, imposterMeta, echtMeta, ploppMeta, wortMeta, klingenMeta, racerMeta, huhnMeta, panzerMeta, theaterMeta, kinoMeta, wasMeta, schachMeta, muehleMeta];
+export const GAME_CATALOG: GameMeta[] = [montagsmalerMeta, vollmondMeta, imposterMeta, echtMeta, ploppMeta, wortMeta, klingenMeta, racerMeta, huhnMeta, panzerMeta, theaterMeta, kinoMeta, wasMeta, wessenMeta, schachMeta, muehleMeta];
 
 export const DEFAULT_GAME_ID = montagsmalerMeta.id;
 

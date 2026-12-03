@@ -292,6 +292,12 @@ Ein Bild taucht auf dem TV auf und wird langsam klarer – wer es zuerst erkennt
 - **Eure Fotos:** Fotos aus der Galerie der Mitspielenden (siehe *Fotos teilen*). Die Beschreibung ist die Lösung; wer das Foto geteilt hat, rät in dieser Runde nicht mit und darf anfeuern. Bei der Auflösung steht „Foto von …“.
 - Einstellbar: 3–30 Bilder, 10–60 Sekunden pro Bild. Ab 1 Person spielbar.
 
+### Wessen Foto?
+Alle teilen vorher auf dem Handy ein paar Fotos aus der Galerie (mindestens zwei Personen, ab 3 Mitspielenden). In der Dunkelkammer hängt ein Sofortbild nach dem anderen an der Leine und entwickelt sich – alle tippen auf dem Handy, wem es gehört.
+- **Punkte:** richtig 100 + bis zu 50 fürs Tempo; wer das Foto geteilt hat, rät nicht mit (Pokerface!) und bekommt 25 Punkte pro getäuschter Person.
+- Die Fotos werden so gemischt, dass nie zweimal hintereinander dieselbe Person dran ist. Bei der Auflösung fliegen die Avatare der Tippenden zu der Person, auf die sie getippt haben.
+- Einstellbar: 3–30 Fotos, 8–30 Sekunden pro Foto.
+
 ### Fotos teilen (für Foto-Spiele)
 Auf dem Handy in der Lobby (bzw. oben, sobald ein Foto-Spiel im Menü offen ist): **Fotos aus der Galerie wählen**. Jedes Bild wird direkt auf dem Handy verkleinert (längste Kante 640 px, JPEG, max. 220 KB – typisch 10–60 KB), dann per Socket hochgeladen. Der Server hält die Fotos nur im Arbeitsspeicher des Raums (max. 30 pro Person, 240 pro Raum) und löscht sie, wenn die Person den Raum verlässt oder der Raum schliesst. Abruf über `/api/photos/<Raum>/<zufällige ID>`.
 

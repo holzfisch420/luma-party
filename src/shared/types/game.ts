@@ -27,6 +27,8 @@ export interface GameMeta {
   status: GameStatus;
   theme: GameTheme;
   tags: string[];
+  /** Foto-Spiele: so viele Personen müssen vorher Fotos geteilt haben */
+  minPhotoOwners?: number;
 }
 
 /** Ergebnisse, die jedes Spiel am Ende an den Launcher zurückgibt. */

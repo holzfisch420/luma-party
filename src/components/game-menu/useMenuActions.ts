@@ -16,6 +16,13 @@ export function startBlocker(room: RoomSnapshot, gameId: string): string | null 
     const n = meta.minPlayers - connected;
     return `Noch ${n} ${n === 1 ? 'Person' : 'Personen'} nötig – mit dem Handy beitreten`;
   }
+  if (meta.minPhotoOwners) {
+    const owners = room.players.filter((p) => (room.photoCounts?.[p.id] ?? 0) > 0).length;
+    if (owners < meta.minPhotoOwners) {
+      const n = meta.minPhotoOwners - owners;
+      return `Noch ${n} ${n === 1 ? 'Person muss' : 'Personen müssen'} auf dem Handy Fotos teilen`;
+    }
+  }
   return null;
 }
 
