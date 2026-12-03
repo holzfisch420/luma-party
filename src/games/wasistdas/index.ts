@@ -28,7 +28,7 @@ export const wasModule: ClientGameModule<WasPublicState, WasPrivateState, WasSet
     'Je schneller du richtig liegst, desto mehr Punkte (100 bis 10). Die erste Person bekommt 25 Bonuspunkte. Falsche Tipps fliegen für alle sichtbar über den Fernseher.',
   ],
   // wer es schon hat, darf anfeuern
-  spectating: ({ public: p }, me) => p.phase === 'guess' && p.solved.includes(me),
+  spectating: ({ public: p, private: priv }, me) => p.phase === 'guess' && (p.solved.includes(me) || !!priv?.ownPhoto),
   TitleScreen: WasTitleScreen,
   menu: {
     items: [

@@ -16,6 +16,7 @@ export function WasController({ me, state, sendAction }: Props) {
   const priv = state.private;
   const secs = useSecondsLeft(pub.phaseEndsAt);
   const solved = !!priv?.solved;
+  const own = !!priv?.ownPhoto;
   const gained = pub.reveal?.gained[me.id] ?? 0;
   const myScore = pub.scores[me.id] ?? 0;
 
@@ -39,6 +40,16 @@ export function WasController({ me, state, sendAction }: Props) {
           </Center>
         )}
 
+        {pub.phase === 'guess' && own && (
+          <Center>
+            <motion.div initial={{ scale: 0, rotate: 20 }} animate={{ scale: 1, rotate: 0 }} className="grid size-28 place-items-center rounded-full text-6xl" style={{ background: COLORS.neon }}>
+              📸
+            </motion.div>
+            <div className="mt-4 text-3xl font-black">Das ist dein Foto!</div>
+            <div className="mt-1 font-bold text-white/70">Die anderen raten gerade, was drauf ist – feuer sie an.</div>
+          </Center>
+        )}
+
         {pub.phase === 'guess' && solved && (
           <Center>
             <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} className="grid size-28 place-items-center rounded-full" style={{ background: COLORS.gold }}>
@@ -51,9 +62,9 @@ export function WasController({ me, state, sendAction }: Props) {
           </Center>
         )}
 
-        {pub.phase === 'guess' && !solved && pub.answerMode === 'tippen' && <GuessInput priv={priv} secs={secs} round={pub.round} send={(text) => sendAction('guess', { text })} />}
+        {pub.phase === 'guess' && !solved && !own && pub.answerMode === 'tippen' && <GuessInput priv={priv} secs={secs} round={pub.round} send={(text) => sendAction('guess', { text })} />}
 
-        {pub.phase === 'guess' && pub.answerMode === 'auswahl' && pub.choices && !solved && (
+        {pub.phase === 'guess' && pub.answerMode === 'auswahl' && pub.choices && !solved && !own && (
           <div className="flex flex-col gap-3">
             <div className="mb-1 text-center text-lg font-black">Was ist das? · {secs}s</div>
             {pub.choices.map((c, i) => {

@@ -6,7 +6,7 @@ import type { Category } from '../game-config';
 
 type Row = [string, string, string?];
 
-export const EMOJI_ITEMS: Record<Exclude<Category, 'filme'>, Row[]> = {
+export const EMOJI_ITEMS: Record<Exclude<Category, 'filme' | 'fotos'>, Row[]> = {
   tiere: [
     ['🦒', 'Giraffe'],
     ['🐘', 'Elefant'],

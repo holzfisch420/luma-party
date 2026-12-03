@@ -36,6 +36,8 @@ export interface RoomSnapshot {
   menu: { gameId: string; view: string } | null;
   /** Willkommensbildschirm „Wer spielt mit?“ mit großem QR-Code (am Anfang offen) */
   welcome: boolean;
+  /** Anzahl geteilter Fotos je Person (für Foto-Spiele) */
+  photoCounts: Record<PlayerId, number>;
   serverTime: number;
 }
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WAS_SETTINGS, parseWasSettings } from '../src/games/wasistdas/game-config';
 import { WasEngine, wasServerModule } from '../src/games/wasistdas/game-engine';
-import { allPictures, buildDeck, checkGuess, makeChoices, pointsFor } from '../src/games/wasistdas/logic';
-import type { GameContext, GamePlayer } from '../src/server/game-engine/types';
+import { allPictures, buildDeck, checkGuess, makeChoices, photoPictures, pointsFor } from '../src/games/wasistdas/logic';
+import type { GameContext, GamePhoto, GamePlayer } from '../src/server/game-engine/types';
 
-function setup(n = 3, overrides = {}) {
+function setup(n = 3, overrides = {}, photos: GamePhoto[] = []) {
   let now = 1_000_000;
   const timers: { at: number; fn: () => void; dead: boolean }[] = [];
   let ended: any = null;
@@ -16,6 +16,7 @@ function setup(n = 3, overrides = {}) {
     services: {} as any,
     getPlayers: () => players,
     getPlayer: (id) => players.find((p) => p.id === id),
+    getPhotos: () => photos,
     publishState: () => {},
     emit: (name, payload) => events.push({ name, payload }),
     notify: () => {},
@@ -170,5 +171,50 @@ describe('Was ist das? – Ablauf', () => {
     s.players[1]!.isConnected = false;
     s.engine.onPlayerDisconnected!(s.players[1]!);
     expect(s.pub().phase).toBe('reveal');
+  });
+});
+
+describe('Was ist das? – Fotos der Mitspielenden', () => {
+  const photos: GamePhoto[] = [
+    { id: 'a', ownerId: 'p0', caption: 'Mein Hund Bello', url: '/api/photos/TEST/a' },
+    { id: 'b', ownerId: 'p1', caption: '', url: '/api/photos/TEST/b' },
+  ];
+
+  it('nur beschriftete Fotos werden zu Bildern, Beschreibung ist die Lösung', () => {
+    const pics = photoPictures(photos);
+    expect(pics).toHaveLength(1);
+    expect(pics[0]).toMatchObject({ kind: 'photo', src: '/api/photos/TEST/a', answer: 'Mein Hund Bello', ownerId: 'p0', category: 'fotos' });
+    expect(checkGuess('Hund Bello', pics[0]!)).toBe('correct');
+  });
+
+  it('wer das Foto geteilt hat, rät nicht mit; Auflösung nennt die Person', () => {
+    const t = setup(3, { categories: ['fotos'], rounds: 3, reveal: 'blur' }, photos);
+    t.engine.start();
+    expect(t.pub().totalRounds).toBe(1);
+    t.advance(3000);
+    expect(t.pub().picture).toMatchObject({ kind: 'photo', src: '/api/photos/TEST/a' });
+    expect(t.pub().photoOwner).toBe('p0');
+    expect(t.priv('p0').ownPhoto).toBe(true);
+    expect(t.priv('p1').ownPhoto).toBe(false);
+    // eigenes Foto: Tipps zählen nicht
+    t.engine.handleAction('p0', 'guess', { text: 'Hund Bello' });
+    expect(t.pub().solved).toEqual([]);
+    t.engine.handleAction('p1', 'guess', { text: 'hund bello' });
+    t.engine.handleAction('p2', 'guess', { text: 'Bello' });
+    t.advance(1300);
+    t.engine.handleAction('p2', 'guess', { text: 'mein hund bello' });
+    // alle anderen haben es → Auflösung, obwohl p0 nicht geraten hat
+    expect(t.pub().phase).toBe('reveal');
+    expect(t.pub().reveal).toMatchObject({ answer: 'Mein Hund Bello', ownerId: 'p0' });
+    expect(t.pub().scores.p0).toBe(0);
+  });
+
+  it('nur Fotos gewählt, aber keine beschrifteten → Start mit Hinweis verhindert', () => {
+    const players = [{ id: 'p0', name: 'A', avatarColor: '#fff', isConnected: true, joinedAt: 0, avatar: null }];
+    const settings = parseWasSettings({ categories: ['fotos'] });
+    expect(wasServerModule.canStart!(players, settings, {} as any, [photos[1]!])).toMatch(/Fotos/);
+    expect(wasServerModule.canStart!(players, settings, {} as any, photos)).toBeNull();
+    // gemischt mit anderen Kategorien geht es auch ohne Fotos
+    expect(wasServerModule.canStart!(players, parseWasSettings({ categories: ['tiere', 'fotos'] }), {} as any, [])).toBeNull();
   });
 });

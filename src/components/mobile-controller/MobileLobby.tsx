@@ -12,6 +12,8 @@ import type { PublicPlayer, RoomSnapshot } from '../../shared/types/room';
 import { HomeGrid } from '../launcher/HomeGrid';
 import { HomeTile } from '../launcher/HomeTile';
 import { LookAtTv } from '../game-menu/LookAtTv';
+import { PhotoShare } from '../photos/PhotoShare';
+import { PHOTO_GAME_IDS } from '../../shared/photos';
 import { PhoneRemote } from '../game-menu/PhoneRemote';
 import { TileArt } from '../launcher/TileArt';
 import { PlayerAvatar } from '../lobby/PlayerAvatar';
@@ -37,6 +39,7 @@ export function MobileLobby({ room, me, status, onLeave }: { room: RoomSnapshot;
   useEffect(() => {
     if (menuOpen) window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [menuOpen]);
+  const photoGame = !!room.menu && (PHOTO_GAME_IDS as readonly string[]).includes(room.menu.gameId);
   const selected = GAMES.find((g) => g.id === room.selectedGameId) ?? GAMES[0]!;
 
   return (
@@ -101,6 +104,13 @@ export function MobileLobby({ room, me, status, onLeave }: { room: RoomSnapshot;
       {/* Spielleitung: Fernbedienung fürs Spielmenü */}
       {room.menu && canSelect && <PhoneRemote room={room} />}
 
+      {/* Foto-Spiel im Menü: Fotos teilen gleich hier oben */}
+      {photoGame && (
+        <div className="mt-4">
+          <PhotoShare room={room} highlight />
+        </div>
+      )}
+
       <section className="mt-8">
         {room.menu ? null : canSelect ? (
           <>
@@ -133,6 +143,12 @@ export function MobileLobby({ room, me, status, onLeave }: { room: RoomSnapshot;
           </div>
         )}
       </section>
+
+      {!photoGame && (
+        <section className="mt-8">
+          <PhotoShare room={room} />
+        </section>
+      )}
 
       <section className="mt-8">
         <div className="mb-3 flex items-center gap-2 text-xs font-black uppercase tracking-[0.14em] text-home-muted">

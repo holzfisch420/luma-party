@@ -135,6 +135,9 @@ export function WasHostView({ room, state }: HostViewProps<WasPublicState>) {
             >
               <div className="text-[min(1.2vw,2.2vh)] font-black uppercase tracking-[0.25em] opacity-70">Es war</div>
               <div className="max-w-[80vw] truncate text-[min(4vw,7vh)] font-black leading-tight">{pub.reveal.answer}</div>
+              {pub.reveal.ownerId && (
+                <div className="mt-[0.4vh] text-[min(1.5vw,2.7vh)] font-black opacity-80">📸 Foto von {room.players.find((p) => p.id === pub.reveal!.ownerId)?.name ?? '?'}</div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

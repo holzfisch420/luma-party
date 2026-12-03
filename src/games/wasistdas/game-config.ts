@@ -35,7 +35,7 @@ export const REVEAL_LABELS: Record<RevealMode | 'mix', { label: string; hint: st
 };
 
 /** Bildersammlungen */
-export const CATEGORIES = ['tiere', 'essen', 'dinge', 'natur', 'fahrzeuge', 'freizeit', 'filme'] as const;
+export const CATEGORIES = ['tiere', 'essen', 'dinge', 'natur', 'fahrzeuge', 'freizeit', 'filme', 'fotos'] as const;
 export type Category = (typeof CATEGORIES)[number];
 export const CATEGORY_LABELS: Record<Category, { label: string; icon: string }> = {
   tiere: { label: 'Tiere', icon: '🐾' },
@@ -45,6 +45,7 @@ export const CATEGORY_LABELS: Record<Category, { label: string; icon: string }> 
   fahrzeuge: { label: 'Fahrzeuge', icon: '🛣️' },
   freizeit: { label: 'Sport & Freizeit', icon: '🎉' },
   filme: { label: 'Filme & Serien', icon: '🎬' },
+  fotos: { label: 'Eure Fotos', icon: '📸' },
 };
 
 export const ANSWER_MODES = ['tippen', 'auswahl'] as const;
@@ -64,7 +65,7 @@ export const DEFAULT_WAS_SETTINGS: WasSettings = {
   seconds: 25,
   reveal: 'mix',
   answer: 'tippen',
-  categories: ['tiere', 'essen', 'dinge', 'natur', 'fahrzeuge', 'freizeit'],
+  categories: ['tiere', 'essen', 'dinge', 'natur', 'fahrzeuge', 'freizeit', 'fotos'],
 };
 
 export function parseWasSettings(raw: unknown): WasSettings {

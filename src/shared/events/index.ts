@@ -1,3 +1,4 @@
+import type { MyPhoto } from '../photos';
 /**
  * Typisierte Socket.IO-Events zwischen Client und Server.
  * Generisch gehalten: Spiele kommunizieren nur über `game:action`, `game:state` und `game:event`.
@@ -52,6 +53,11 @@ export interface ClientToServerEvents {
   'game:action': (action: GameActionMessage) => void;
   /** Zuschauer schickt ein Emote (Abklingzeit) oder einen Bildschirmeffekt (1× pro Spiel) */
   'player:emote': (data: { kind: 'emote' | 'effect'; id: string }, ack?: Ack) => void;
+  /** Foto aus der Galerie (auf dem Handy verkleinert) teilen / beschriften / löschen / eigene auflisten */
+  'photo:add': (data: { data: ArrayBuffer; caption?: string }, ack?: Ack<{ id: string }>) => void;
+  'photo:caption': (data: { id: string; caption: string }, ack?: Ack) => void;
+  'photo:remove': (data: { id: string }, ack?: Ack) => void;
+  'photo:mine': (ack: Ack<MyPhoto[]>) => void;
 }
 
 export interface ServerToClientEvents {

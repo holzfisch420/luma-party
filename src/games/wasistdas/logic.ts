@@ -8,6 +8,7 @@ import { levenshtein, normalizeGuess } from '../montagsmaler/logic/word-utils';
 import { POINTS, type Category, type WasSettings } from './game-config';
 import { EMOJI_ITEMS } from './data/items';
 import type { Picture } from './types';
+import type { GamePhoto } from '../../server/game-engine/types';
 
 const IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
 
@@ -24,10 +25,18 @@ function filmPictures(): Picture[] {
   return filmCache;
 }
 
+/** Fotos der Mitspielenden – nur die mit Beschreibung (sie ist die Lösung) */
+export function photoPictures(photos: readonly GamePhoto[]): Picture[] {
+  return photos
+    .filter((p) => p.caption.trim().length >= 2)
+    .map((p) => ({ id: `foto-${p.id}`, kind: 'photo' as const, src: p.url, answer: p.caption.trim(), aliases: [], category: 'fotos' as const, ownerId: p.ownerId }));
+}
+
 /** alle Bilder der gewählten Kategorien */
-export function allPictures(categories: readonly Category[]): Picture[] {
+export function allPictures(categories: readonly Category[], photos: readonly Picture[] = []): Picture[] {
   return categories.flatMap((c): Picture[] => {
     if (c === 'filme') return filmPictures();
+    if (c === 'fotos') return [...photos];
     return EMOJI_ITEMS[c].map(([src, answer, aliases], i) => ({
       id: `${c}-${i}`,
       kind: 'emoji',
@@ -49,8 +58,8 @@ export function shuffle<T>(list: readonly T[], rnd = Math.random): T[] {
 }
 
 /** Bilder für eine Partie – Kategorien abwechselnd gemischt, keine Wiederholung */
-export function buildDeck(settings: Pick<WasSettings, 'rounds' | 'categories'>, rnd = Math.random): Picture[] {
-  const pools = settings.categories.map((c) => shuffle(allPictures([c]), rnd)).filter((p) => p.length);
+export function buildDeck(settings: Pick<WasSettings, 'rounds' | 'categories'>, rnd = Math.random, photos: readonly Picture[] = []): Picture[] {
+  const pools = settings.categories.map((c) => shuffle(allPictures([c], photos), rnd)).filter((p) => p.length);
   const deck: Picture[] = [];
   let i = 0;
   while (deck.length < settings.rounds && pools.some((p) => p.length)) {
@@ -61,7 +70,7 @@ export function buildDeck(settings: Pick<WasSettings, 'rounds' | 'categories'>, 
   return shuffle(deck, rnd);
 }
 
-const ARTICLES = /^(der|die|das|the|ein|eine|a|an|le|la)\s+/i;
+const ARTICLES = /^(der|die|das|the|ein|eine|a|an|le|la|mein|meine|unser|unsere|dein|deine)\s+/i;
 const norm = (s: string) => normalizeGuess(s.trim().replace(ARTICLES, ''));
 
 /** alle Schreibweisen, die als richtig gelten */

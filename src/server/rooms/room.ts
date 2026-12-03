@@ -20,7 +20,9 @@ import type {
 import { sanitizeText } from '../../shared/utils/text';
 import type { AvatarConfig } from '../../shared/avatar';
 import { DEFAULT_GAME_ID, getGameMeta } from '../../games/game-catalog';
-import type { EmitTarget, FinalScores, GamePlayer, GameServices } from '../game-engine/types';
+import type { EmitTarget, FinalScores, GamePhoto, GamePlayer, GameServices } from '../game-engine/types';
+import { PhotoError, PhotoStore } from '../photos/photo-store';
+import { photoUrl } from '../../shared/photos';
 import { GameSession, type SessionHost } from '../game-manager/game-session';
 import { getServerGame, listServerGames } from '../game-manager/server-game-registry';
 
@@ -65,6 +67,7 @@ export class Room implements SessionHost {
   private hostHasControl = false;
   private menu: { gameId: string; view: string } | null = null;
   private welcome = true;
+  readonly photos = new PhotoStore();
   private settings: Record<string, unknown> = {};
   private session: GameSession | null = null;
   private results: GameResults | null = null;
@@ -108,6 +111,7 @@ export class Room implements SessionHost {
       results: this.results,
       menu: this.menu,
       welcome: this.welcome,
+      photoCounts: this.photos.counts(),
       serverTime: Date.now(),
     };
   }
@@ -297,6 +301,7 @@ export class Room implements SessionHost {
     const record = this.players.get(id);
     if (!record) return;
     this.players.delete(id);
+    this.photos.removeOwner(id);
     if (record.socketId) {
       const s = this.io.sockets.sockets.get(record.socketId);
       if (reason) s?.emit('session:ended', { reason });
@@ -401,7 +406,7 @@ export class Room implements SessionHost {
     if (!meta || !module || meta.status === 'coming-soon') throw new RoomError(`${meta?.name ?? 'Dieses Spiel'} ist noch nicht verfügbar.`);
     const players = this.getGamePlayers();
     const settings = this.settings[gameId] ?? module.defaultSettings;
-    const problem = await module.canStart?.(players, settings, this.services);
+    const problem = await module.canStart?.(players, settings, this.services, this.getPhotos());
     if (problem) throw new RoomError(problem);
 
     this.starting = true;
@@ -475,6 +480,25 @@ export class Room implements SessionHost {
 
   // ------------------------------------------------------------------ SessionHost
 
+  getPhotos(): GamePhoto[] {
+    return this.photos
+      .list()
+      .filter((p) => this.players.has(p.ownerId))
+      .map((p) => ({ id: p.id, ownerId: p.ownerId, caption: p.caption, url: photoUrl(this.code, p.id) }));
+  }
+
+  /** Foto-Aktionen vom Handy; Fehler als RoomError */
+  photoAction<T>(fn: () => T): T {
+    try {
+      const out = fn();
+      this.broadcast();
+      return out;
+    } catch (err) {
+      if (err instanceof PhotoError) throw new RoomError(err.message);
+      throw err;
+    }
+  }
+
   getGamePlayers(): GamePlayer[] {
     return [...this.players.values()].sort((a, b) => a.joinedAt - b.joinedAt).map((p) => this.toGamePlayer(p));
   }
@@ -514,6 +538,7 @@ export class Room implements SessionHost {
   // ------------------------------------------------------------------ Sonstiges
 
   close(reason: string): void {
+    this.photos.clear();
     this.session?.dispose();
     this.session = null;
     this.io.to(this.ioRoom).emit('room:closed', { reason });

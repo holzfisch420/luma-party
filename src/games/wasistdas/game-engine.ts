@@ -9,7 +9,7 @@ import type { GameContext, GameEngine, GamePlayer, ServerGameModule, TimerHandle
 import type { PlayerId } from '../../shared/types/room';
 import { sanitizeText } from '../../shared/utils/text';
 import { DEFAULT_WAS_SETTINGS, GUESS_MAX, parseWasSettings, REVEAL_MODES, TIMING, wasMeta, type RevealMode, type WasSettings } from './game-config';
-import { allPictures, buildDeck, checkGuess, makeChoices, pointsFor, shuffle } from './logic';
+import { allPictures, buildDeck, checkGuess, makeChoices, photoPictures, pointsFor, shuffle } from './logic';
 import type { Picture, WasPhase, WasPrivateState, WasPublicState, WasReveal, WrongGuessEvent } from './types';
 
 export class WasEngine implements GameEngine<WasPublicState, WasPrivateState> {
@@ -32,6 +32,8 @@ export class WasEngine implements GameEngine<WasPublicState, WasPrivateState> {
   private scores = new Map<PlayerId, number>();
   private timer: TimerHandle | null = null;
   private finished = false;
+  /** Fotos der Mitspielenden (beim Start eingesammelt) */
+  private photos: Picture[] = [];
 
   constructor(
     private readonly ctx: GameContext,
@@ -40,7 +42,8 @@ export class WasEngine implements GameEngine<WasPublicState, WasPrivateState> {
 
   start(): void {
     for (const p of this.ctx.getPlayers()) this.scores.set(p.id, 0);
-    this.deck = buildDeck(this.settings);
+    this.photos = this.settings.categories.includes('fotos') ? photoPictures(this.ctx.getPhotos?.() ?? []) : [];
+    this.deck = buildDeck(this.settings, Math.random, this.photos);
     this.startRound();
   }
 
@@ -52,11 +55,11 @@ export class WasEngine implements GameEngine<WasPublicState, WasPrivateState> {
     return Math.min(this.settings.rounds, this.round + this.deck.length);
   }
 
-  /** wer gerade mitspielt */
+  /** wer gerade mitspielt (wer das Foto geteilt hat, rät nicht mit) */
   private active(): PlayerId[] {
     return this.ctx
       .getPlayers()
-      .filter((p) => p.isConnected)
+      .filter((p) => p.isConnected && p.id !== this.current.ownerId)
       .map((p) => p.id);
   }
 
@@ -74,6 +77,7 @@ export class WasEngine implements GameEngine<WasPublicState, WasPrivateState> {
       phaseEndsAt: this.phaseEndsAt,
       choices: this.choices,
       solved: [...this.solved],
+      photoOwner: this.current.ownerId ?? null,
       answered: [...this.picks.keys()],
       reveal: this.reveal,
       scores: Object.fromEntries(this.scores),
@@ -82,14 +86,14 @@ export class WasEngine implements GameEngine<WasPublicState, WasPrivateState> {
 
   getPrivateState(playerId: PlayerId): WasPrivateState {
     const wrong = this.lastWrong.get(playerId);
-    return { solved: this.solved.includes(playerId), picked: this.picks.get(playerId) ?? null, lastWrong: wrong?.text ?? null, close: wrong?.close ?? false };
+    return { solved: this.solved.includes(playerId), picked: this.picks.get(playerId) ?? null, lastWrong: wrong?.text ?? null, close: wrong?.close ?? false, ownPhoto: !!this.current.ownerId && this.current.ownerId === playerId };
   }
 
   // ------------------------------------------------------------------ Aktionen
 
   handleAction(playerId: PlayerId, type: string, payload: unknown): void {
     if (this.finished || this.phase !== 'guess' || this.solved.includes(playerId)) return;
-    if (!this.ctx.getPlayer(playerId)) return;
+    if (!this.ctx.getPlayer(playerId) || playerId === this.current.ownerId) return;
     const data = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
     const now = this.ctx.now();
 
@@ -163,10 +167,10 @@ export class WasEngine implements GameEngine<WasPublicState, WasPrivateState> {
 
   private nextMode(): RevealMode {
     if (this.settings.reveal !== 'mix') return this.settings.reveal;
-    // Silhouette nur bei Emojis – Cover haben keinen klaren Umriss
+    // Silhouette nur bei Emojis – Cover und Fotos haben keinen klaren Umriss
     if (this.modeBag.length === 0) this.modeBag = shuffle(REVEAL_MODES);
     let m = this.modeBag.pop()!;
-    if (m === 'silhouette' && this.current.kind === 'poster') m = this.modeBag.pop() ?? 'blur';
+    if (m === 'silhouette' && this.current.kind !== 'emoji') m = this.modeBag.pop() ?? 'blur';
     return m;
   }
 
@@ -180,7 +184,7 @@ export class WasEngine implements GameEngine<WasPublicState, WasPrivateState> {
     this.current = next;
     this.mode = this.nextMode();
     this.seed = Math.floor(Math.random() * 1_000_000);
-    this.choices = this.settings.answer === 'auswahl' ? makeChoices(next, allPictures(this.settings.categories)) : null;
+    this.choices = this.settings.answer === 'auswahl' ? makeChoices(next, allPictures(this.settings.categories, this.photos)) : null;
     this.solved = [];
     this.picks.clear();
     this.lastWrong.clear();
@@ -195,7 +199,7 @@ export class WasEngine implements GameEngine<WasPublicState, WasPrivateState> {
   }
 
   private finishRound() {
-    this.reveal = { answer: this.current.answer, gained: { ...this.gained } };
+    this.reveal = { answer: this.current.answer, ownerId: this.current.ownerId ?? null, gained: { ...this.gained } };
     this.setPhase('reveal', TIMING.revealSeconds * 1000, () => {
       if (this.round >= this.settings.rounds) this.finish();
       else this.startRound();
@@ -216,9 +220,11 @@ export const wasServerModule: ServerGameModule<WasSettings> = {
   meta: wasMeta,
   defaultSettings: DEFAULT_WAS_SETTINGS,
   parseSettings: parseWasSettings,
-  canStart(players, settings) {
+  canStart(players, settings, _services, photos = []) {
     if (players.filter((p) => p.isConnected).length < 1) return '„Was ist das?“ braucht mindestens eine Person.';
     if (settings.categories.length === 0) return 'Bitte mindestens eine Kategorie auswählen.';
+    if (settings.categories.length === 1 && settings.categories[0] === 'fotos' && photoPictures(photos).length === 0)
+      return 'Noch keine Fotos mit Beschreibung – teilt auf dem Handy Fotos und schreibt dazu, was drauf ist.';
     return null;
   },
   createEngine(ctx, settings) {

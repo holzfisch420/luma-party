@@ -1,10 +1,12 @@
 import { Chip, SectionTitle, Segmented, SettingRow, Stepper } from '../../../components/ui/Controls';
 import type { SettingsPanelProps } from '../../game-types';
+import { useSession } from '../../../app/session/session-store';
 import { CATEGORIES, CATEGORY_LABELS, REVEAL_LABELS, REVEAL_MODES, type WasSettings } from '../game-config';
 
 /** Kategorien und Art der Enthüllung */
 export function WasQuickSettings({ settings, onChange, disabled }: SettingsPanelProps<WasSettings>) {
   const set = (patch: Partial<WasSettings>) => onChange({ ...settings, ...patch });
+  const photoCount = useSession((s) => Object.values(s.room?.photoCounts ?? {}).reduce((a, b) => a + b, 0));
   const toggle = (c: (typeof CATEGORIES)[number]) =>
     set({ categories: settings.categories.includes(c) ? settings.categories.filter((x) => x !== c) : [...settings.categories, c] });
   return (
@@ -15,9 +17,13 @@ export function WasQuickSettings({ settings, onChange, disabled }: SettingsPanel
           {CATEGORIES.map((c) => (
             <Chip key={c} active={settings.categories.includes(c)} onClick={() => toggle(c)} disabled={disabled}>
               {CATEGORY_LABELS[c].icon} {CATEGORY_LABELS[c].label}
+              {c === 'fotos' && ` (${photoCount})`}
             </Chip>
           ))}
         </div>
+        {settings.categories.includes('fotos') && (
+          <p className="mt-2 text-sm font-bold text-home-muted">📸 Eure Fotos: auf dem Handy Fotos teilen und dazuschreiben, was drauf ist – nur beschriftete Fotos kommen vor.</p>
+        )}
         {settings.categories.length === 0 && <p className="mt-2 text-sm font-bold text-rose-500">Mindestens eine Kategorie wählen.</p>}
       </div>
       <div>

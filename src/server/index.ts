@@ -116,6 +116,15 @@ export async function startServer(portOrOptions: number | ServerOptions = PORT) 
   app.get('/api/info', (_req, res) => {
     res.json({ lanAddresses: publicMode ? [] : lanAddresses(), publicMode, storage: store.kind });
   });
+  // Fotos der Mitspielenden (nur im Speicher, unerratbare IDs)
+  app.get('/api/photos/:code/:id', (req, res) => {
+    const photo = rooms.get(req.params.code)?.photos.get(req.params.id);
+    if (!photo) return void res.status(404).end();
+    res.setHeader('Content-Type', photo.mime);
+    res.setHeader('Cache-Control', 'private, max-age=86400, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.end(photo.data);
+  });
   app.use('/api/auth', createAuthRouter(accounts, tokens));
   app.use('/api/word-lists', createWordListRouter(wordLists, { publicMode, tokens }));
   // Couch-Match: Cover von TMDB (nur mit TMDB_API_KEY)

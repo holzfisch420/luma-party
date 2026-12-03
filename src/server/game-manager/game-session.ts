@@ -8,6 +8,7 @@ import type {
   FinalScores,
   GameContext,
   GameEngine,
+  GamePhoto,
   GamePlayer,
   GameServices,
   ServerGameModule,
@@ -19,6 +20,7 @@ import type {
 export interface SessionHost {
   readonly code: string;
   getGamePlayers(): GamePlayer[];
+  getPhotos?(): GamePhoto[];
   sendGameState(target: { kind: 'host' } | { kind: 'player'; playerId: PlayerId }, state: GameStatePayload): void;
   sendGameEvent(target: EmitTarget, event: GameEventPayload): void;
   notify(target: PlayerId | 'all', kind: NoticeKind, message: string): void;
@@ -58,6 +60,7 @@ export class GameSession {
       services,
       getPlayers: () => host.getGamePlayers(),
       getPlayer: (id) => host.getGamePlayers().find((p) => p.id === id),
+      getPhotos: () => host.getPhotos?.() ?? [],
       publishState: () => this.markDirty(),
       emit: (name, payload, target = { to: 'all' }) => {
         if (this.disposed) return;

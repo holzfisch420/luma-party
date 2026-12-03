@@ -45,6 +45,15 @@ export interface GameServices {
   statements: StatementStore;
 }
 
+/** ein Foto aus der Galerie einer mitspielenden Person (bereits verkleinert) */
+export interface GamePhoto {
+  id: string;
+  ownerId: PlayerId;
+  /** kurze Beschreibung der Person („Was ist drauf?“) – kann leer sein */
+  caption: string;
+  url: string;
+}
+
 export interface FinalScores {
   scores: Record<PlayerId, number>;
   summary?: string;
@@ -57,6 +66,8 @@ export interface GameContext {
   /** alle Spieler im Raum (inkl. getrennter) – sortiert nach Beitrittszeit */
   getPlayers(): GamePlayer[];
   getPlayer(id: PlayerId): GamePlayer | undefined;
+  /** Fotos, die die Mitspielenden hochgeladen haben (ältestes zuerst) */
+  getPhotos?(): GamePhoto[];
   /** markiert den Zustand als geändert; öffentliche + private Zustände werden gebündelt verschickt */
   publishState(): void;
   /** kurzlebiges Spielereignis (z. B. Zeichenoperationen, Chat) */
@@ -97,7 +108,7 @@ export interface ServerGameModule<Settings = unknown> {
   /** validiert/normalisiert Einstellungen vom Client; wirft bei ungültigen Daten */
   parseSettings(raw: unknown): Settings;
   /** gibt eine Fehlermeldung zurück, falls das Spiel (noch) nicht startbar ist */
-  canStart?(players: GamePlayer[], settings: Settings, services: GameServices): Promise<string | null> | string | null;
+  canStart?(players: GamePlayer[], settings: Settings, services: GameServices, photos?: GamePhoto[]): Promise<string | null> | string | null;
   /** Initialisierung einer neuen Partie */
   createEngine(ctx: GameContext, settings: Settings): GameEngine | Promise<GameEngine>;
 }

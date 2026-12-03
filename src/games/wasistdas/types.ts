@@ -3,20 +3,25 @@ import type { AnswerMode, Category, RevealMode } from './game-config';
 
 export type WasPhase = 'intro' | 'guess' | 'reveal';
 
-/** Ein Bild: als Emoji (vom Gerät gezeichnet) oder als Cover-Bild */
+/** emoji = vom Gerät gezeichnet, poster = Film-Cover (hochkant), photo = Foto aus der Galerie (quadratisch zugeschnitten) */
+export type PictureKind = 'emoji' | 'poster' | 'photo';
+
+/** Ein Bild: als Emoji, Cover-Bild oder Foto der Mitspielenden */
 export interface Picture {
   id: string;
-  kind: 'emoji' | 'poster';
+  kind: PictureKind;
   /** Emoji-Zeichen oder Bild-Adresse */
   src: string;
   answer: string;
   aliases: string[];
   category: Category;
+  /** Foto aus der Galerie: wem es gehört (rät in dieser Runde nicht mit) */
+  ownerId?: PlayerId;
 }
 
 /** öffentliche Sicht auf das aktuelle Bild – ohne Antwort */
 export interface PublicPicture {
-  kind: 'emoji' | 'poster';
+  kind: PictureKind;
   src: string;
   /** steuert Zufallselemente der Enthüllung (Zoompunkt, Kachelreihenfolge …) */
   seed: number;
@@ -25,6 +30,8 @@ export interface PublicPicture {
 
 export interface WasReveal {
   answer: string;
+  /** Foto aus der Galerie: von wem */
+  ownerId: PlayerId | null;
   /** Punkte dieser Runde */
   gained: Record<PlayerId, number>;
 }
@@ -43,6 +50,8 @@ export interface WasPublicState {
   choices: string[] | null;
   /** wer es schon hat – in der Reihenfolge */
   solved: PlayerId[];
+  /** Foto der Mitspielenden: diese Person rät nicht mit (wird erst bei der Auflösung gezeigt) */
+  photoOwner: PlayerId | null;
   /** wer im Auswahlmodus schon getippt hat */
   answered: PlayerId[];
   reveal: WasReveal | null;
@@ -57,6 +66,8 @@ export interface WasPrivateState {
   lastWrong: string | null;
   /** knapp daneben? */
   close: boolean;
+  /** das aktuelle Bild ist das eigene Foto */
+  ownPhoto: boolean;
 }
 
 /** kurzes Ereignis für den Fernseher: falscher Tipp fliegt über den Bildschirm */

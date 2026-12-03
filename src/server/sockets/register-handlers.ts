@@ -50,6 +50,7 @@ export function registerSocketHandlers(io: TypedServer, rooms: RoomManager, opts
   // Grenzen gegen Missbrauch – großzügig für normale Partys
   const roomCreation = new RateLimiter(opts.publicMode ? 10 : 1000, 10 * 60_000);
   const joinAttempts = new RateLimiter(opts.publicMode ? 30 : 1000, 60_000);
+  const photoUploads = new RateLimiter(60, 60_000);
 
   io.on('connection', (rawSocket) => {
     const socket = rawSocket as TypedSocket;
@@ -147,6 +148,38 @@ export function registerSocketHandlers(io: TypedServer, rooms: RoomManager, opts
         if (!room || socket.data.role !== 'player' || !socket.data.playerId) throw new RoomError('Nicht im Raum.');
         if (data?.kind !== 'emote' && data?.kind !== 'effect') throw new RoomError('Ungültig.');
         room.sendEmote(socket.data.playerId, data.kind, String(data.id ?? ''));
+      }),
+    );
+
+    // ---------------- Fotos
+    const photoRoom = () => {
+      const room = currentRoom();
+      if (!room || socket.data.role !== 'player' || !socket.data.playerId) throw new RoomError('Nicht im Raum.');
+      return { room, playerId: socket.data.playerId };
+    };
+    socket.on('photo:add', (data, ack) =>
+      reply(ack, () => {
+        const { room, playerId } = photoRoom();
+        if (!photoUploads.take(`${ip}:${playerId}`)) throw new RoomError('Zu viele Fotos auf einmal – kurz warten.');
+        return room.photoAction(() => ({ id: room.photos.add(playerId, data?.data, data?.caption).id }));
+      }),
+    );
+    socket.on('photo:caption', (data, ack) =>
+      reply(ack, () => {
+        const { room, playerId } = photoRoom();
+        room.photoAction(() => room.photos.setCaption(playerId, String(data?.id ?? ''), data?.caption));
+      }),
+    );
+    socket.on('photo:remove', (data, ack) =>
+      reply(ack, () => {
+        const { room, playerId } = photoRoom();
+        room.photoAction(() => room.photos.remove(playerId, String(data?.id ?? '')));
+      }),
+    );
+    socket.on('photo:mine', (ack) =>
+      reply(ack, () => {
+        const { room, playerId } = photoRoom();
+        return room.photos.mine(playerId);
       }),
     );
 

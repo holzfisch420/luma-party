@@ -42,11 +42,12 @@ const ease = (x: number) => x * x;
 
 /** Das Bild in der gewählten Enthüllung. `progress` 0 = kaum erkennbar, 1 = vollständig. */
 export function MysteryPicture({ picture, mode, progress, size }: { picture: PublicPicture; mode: RevealMode; progress: number; size: string }) {
-  const poster = picture.kind === 'poster';
+  // Cover und Fotos sind echte Bilder (Fotos quadratisch zugeschnitten)
+  const poster = picture.kind !== 'emoji';
   const p = progress;
   const r = useMemo(() => rng(picture.seed + 7), [picture.seed]);
   const focus = useMemo(() => ({ x: 20 + r() * 60, y: 20 + r() * 60 }), [r]);
-  const box = { width: poster ? `calc(${size} * 0.68)` : size, height: size };
+  const box = { width: picture.kind === 'poster' ? `calc(${size} * 0.68)` : size, height: size };
 
   let filter = '';
   let transform = '';
@@ -80,7 +81,7 @@ function Pixelated({ picture, progress }: { picture: PublicPicture; progress: nu
   const img = useRef<HTMLImageElement | null>(null);
   const [loaded, setLoaded] = useState(0);
   useEffect(() => {
-    if (picture.kind !== 'poster') return;
+    if (picture.kind === 'emoji') return;
     const i = new Image();
     i.onload = () => setLoaded((n) => n + 1);
     i.src = picture.src;
@@ -92,6 +93,7 @@ function Pixelated({ picture, progress }: { picture: PublicPicture; progress: nu
     if (!c) return;
     const W = 480;
     const H = picture.kind === 'poster' ? 706 : 480;
+    const photo = picture.kind === 'photo';
     c.width = W;
     c.height = H;
     const bw = blocks;
@@ -100,8 +102,15 @@ function Pixelated({ picture, progress }: { picture: PublicPicture; progress: nu
     small.width = bw;
     small.height = bh;
     const s = small.getContext('2d')!;
-    if (picture.kind === 'poster') {
-      if (img.current?.complete) s.drawImage(img.current, 0, 0, bw, bh);
+    if (picture.kind !== 'emoji') {
+      const im = img.current;
+      if (im?.complete && im.naturalWidth) {
+        if (photo) {
+          // wie object-cover: mittig quadratisch zuschneiden
+          const side = Math.min(im.naturalWidth, im.naturalHeight);
+          s.drawImage(im, (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side, 0, 0, bw, bh);
+        } else s.drawImage(im, 0, 0, bw, bh);
+      }
     } else {
       s.fillStyle = '#f4f0ff';
       s.fillRect(0, 0, bw, bh);

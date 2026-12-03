@@ -289,7 +289,11 @@ Ein Bild taucht auf dem TV auf und wird langsam klarer – wer es zuerst erkennt
 - **Enthüllung:** Verschwommen, Ganz nah (Zoom), Pixel, Kacheln, Taschenlampe, Silhouette – oder **Mix** (jede Runde anders).
 - **Antworten:** *Tippen* (beliebig oft, Tippfehler und andere Namen wie „Rüebli“ zählen, „knapp daneben“-Hinweis) oder *Auswahl* (4 Antworten, ein Versuch).
 - **Kategorien:** Tiere, Essen & Trinken, Dinge, Natur & Wetter, Fahrzeuge, Sport & Freizeit (gut 160 Emojis, vom Gerät gezeichnet) und **Filme & Serien** (Cover aus dem Couch-Match-Katalog über TMDB).
+- **Eure Fotos:** Fotos aus der Galerie der Mitspielenden (siehe *Fotos teilen*). Die Beschreibung ist die Lösung; wer das Foto geteilt hat, rät in dieser Runde nicht mit und darf anfeuern. Bei der Auflösung steht „Foto von …“.
 - Einstellbar: 3–30 Bilder, 10–60 Sekunden pro Bild. Ab 1 Person spielbar.
+
+### Fotos teilen (für Foto-Spiele)
+Auf dem Handy in der Lobby (bzw. oben, sobald ein Foto-Spiel im Menü offen ist): **Fotos aus der Galerie wählen**. Jedes Bild wird direkt auf dem Handy verkleinert (längste Kante 640 px, JPEG, max. 220 KB – typisch 10–60 KB), dann per Socket hochgeladen. Der Server hält die Fotos nur im Arbeitsspeicher des Raums (max. 30 pro Person, 240 pro Raum) und löscht sie, wenn die Person den Raum verlässt oder der Raum schliesst. Abruf über `/api/photos/<Raum>/<zufällige ID>`.
 
 ### Schach
 
