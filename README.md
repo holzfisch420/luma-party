@@ -229,6 +229,21 @@ Low-Poly-Rennspiel für **1–8 Spieler** im Stil von PolyTrack/Trackmania – e
   Strecken werden aus Kontrollpunkten berechnet – Server und Fernseher erzeugen dieselbe Strecke, übertragen werden
   nur Autopositionen (30 Hz, interpoliert).
 
+### Hügelflitzer
+Seitenansicht-Rennen für **1–8 Spieler** mit selbst gezeichneten Karts (eigenes Spiel, eigene Physik).
+
+- **Werkstatt:** Auf dem Handy das Kart von der Seite malen (10 Farben, 2 Stiftbreiten, Radierer, Rückgängig),
+  dann zwei Achsen antippen/verschieben und die Radgrösse S/M/L wählen. Der Fernseher zeigt alle Zeichnungen live.
+  Wer bei Ablauf der Zeit nicht fertig ist, fährt die halbe Zeichnung oder ein Standard-Kart.
+- **Rennen:** Alle gleichzeitig über eine zufällige Hügelstrecke mit Baumstämmen, Felsen, Holzschanzen und Schlamm.
+  Handy: grosse Pedale für Gas und Rückwärts, ein einmaliger Nitro und „Aufstellen“. In der Luft kippt Gas nach hinten,
+  Rückwärts nach vorne. Überschläge stellen das Kart nach kurzer Zeit wieder auf.
+- **Physik auf dem Server** (240 Hz, gefederte Räder, Grip-Grenze, Umriss der Zeichnung als Karosserie, Schwerpunkt
+  aus der Zeichnung) – wie das Kart gemalt ist, beeinflusst das Fahrverhalten.
+- **Fernseher:** mitfahrende Kamera mit Zoom, Parallax-Hügel, Minikarte, Staub, Nitro-Flammen, synthetisches
+  Motorbrummen und Effekte für Landung, Crash, Kontrollpunkt und Ziel.
+- Einstellungen: 1–5 Rennen, Streckenlänge kurz/mittel/lang, 30–180 s Zeit zum Malen. Punkte je Platz 10, 8, 6, 5, 4, 3, 2, 1.
+
 ### Hühnerjagd
 Schwerkraft-Flucht für **1–8 Spieler**, nach dem Vorbild des Hühner-Minispiels aus „1 2 3 4 Player Games“ –
 eigene Grafik, eigene Level.
