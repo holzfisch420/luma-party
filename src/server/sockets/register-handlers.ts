@@ -161,7 +161,7 @@ export function registerSocketHandlers(io: TypedServer, rooms: RoomManager, opts
       reply(ack, () => {
         const { room, playerId } = photoRoom();
         if (!photoUploads.take(`${ip}:${playerId}`)) throw new RoomError('Zu viele Fotos auf einmal – kurz warten.');
-        return room.photoAction(() => ({ id: room.photos.add(playerId, data?.data, data?.caption).id }));
+        return room.photoAction(() => ({ id: room.photos.add(playerId, data?.data, data?.caption, playerId === room.controllerId()).id }));
       }),
     );
     socket.on('photo:caption', (data, ack) =>
@@ -179,7 +179,22 @@ export function registerSocketHandlers(io: TypedServer, rooms: RoomManager, opts
     socket.on('photo:mine', (ack) =>
       reply(ack, () => {
         const { room, playerId } = photoRoom();
-        return room.photos.mine(playerId);
+        return room.photos.mine(playerId, room.controllerId());
+      }),
+    );
+    // Spielleitung: Fotos freigeben oder ablehnen (wie bei einer Dating-App wischen)
+    socket.on('photo:pending', (ack) =>
+      reply(ack, () => {
+        const { room, playerId } = photoRoom();
+        if (playerId !== room.controllerId()) throw new RoomError('Nur die Spielleitung prüft Fotos.');
+        return room.pendingPhotos();
+      }),
+    );
+    socket.on('photo:moderate', (data, ack) =>
+      reply(ack, () => {
+        const { room, playerId } = photoRoom();
+        if (playerId !== room.controllerId()) throw new RoomError('Nur die Spielleitung prüft Fotos.');
+        room.photoAction(() => room.photos.moderate(String(data?.id ?? ''), data?.ok === true));
       }),
     );
 

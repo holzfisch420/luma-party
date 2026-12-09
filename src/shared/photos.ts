@@ -19,6 +19,15 @@ export const PHOTO_GAME_IDS = ['wasistdas', 'wessen'] as const;
 export interface MyPhoto {
   id: string;
   caption: string;
+  /** von der Spielleitung freigegeben */
+  approved: boolean;
+}
+
+/** Foto, das auf die Freigabe durch die Spielleitung wartet */
+export interface PendingPhoto {
+  id: string;
+  ownerId: string;
+  caption: string;
 }
 
 export function photoUrl(roomCode: string, id: string): string {

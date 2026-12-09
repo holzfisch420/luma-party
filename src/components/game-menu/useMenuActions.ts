@@ -20,6 +20,7 @@ export function startBlocker(room: RoomSnapshot, gameId: string): string | null 
     const owners = room.players.filter((p) => (room.photoCounts?.[p.id] ?? 0) > 0).length;
     if (owners < meta.minPhotoOwners) {
       const n = meta.minPhotoOwners - owners;
+      if (room.photoPending > 0) return `${room.photoPending} ${room.photoPending === 1 ? 'Foto wartet' : 'Fotos warten'} auf die Freigabe der Spielleitung (Handy)`;
       return `Noch ${n} ${n === 1 ? 'Person muss' : 'Personen müssen'} auf dem Handy Fotos teilen`;
     }
   }

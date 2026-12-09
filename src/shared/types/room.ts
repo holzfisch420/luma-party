@@ -38,6 +38,8 @@ export interface RoomSnapshot {
   welcome: boolean;
   /** Anzahl geteilter Fotos je Person (für Foto-Spiele) */
   photoCounts: Record<PlayerId, number>;
+  /** Fotos, die noch auf die Freigabe der Spielleitung warten */
+  photoPending: number;
   serverTime: number;
 }
 

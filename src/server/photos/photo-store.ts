@@ -12,6 +12,8 @@ export interface StoredPhoto {
   mime: string;
   data: Buffer;
   addedAt: number;
+  /** von der Spielleitung freigegeben (eigene Fotos der Spielleitung sind es automatisch) */
+  approved: boolean;
 }
 
 export class PhotoError extends Error {}
@@ -34,7 +36,7 @@ export function toBuffer(raw: unknown): Buffer | null {
 export class PhotoStore {
   private photos = new Map<string, StoredPhoto>();
 
-  add(ownerId: PlayerId, raw: unknown, caption: unknown): StoredPhoto {
+  add(ownerId: PlayerId, raw: unknown, caption: unknown, approved = false): StoredPhoto {
     const data = toBuffer(raw);
     if (!data || data.length === 0) throw new PhotoError('Das Foto ist leer.');
     if (data.length > PHOTO_MAX_BYTES) throw new PhotoError('Das Foto ist zu groß.');
@@ -42,7 +44,7 @@ export class PhotoStore {
     if (!mime) throw new PhotoError('Das ist kein unterstütztes Bild.');
     if (this.byOwner(ownerId).length >= PHOTO_MAX_PER_PLAYER) throw new PhotoError(`Höchstens ${PHOTO_MAX_PER_PLAYER} Fotos pro Person.`);
     if (this.photos.size >= PHOTO_MAX_PER_ROOM) throw new PhotoError('Der Raum hat schon genug Fotos.');
-    const photo: StoredPhoto = { id: randomBytes(12).toString('base64url'), ownerId, caption: cleanCaption(caption), mime, data, addedAt: Date.now() };
+    const photo: StoredPhoto = { id: randomBytes(12).toString('base64url'), ownerId, caption: cleanCaption(caption), mime, data, addedAt: Date.now(), approved };
     this.photos.set(photo.id, photo);
     return photo;
   }
@@ -70,18 +72,38 @@ export class PhotoStore {
     return [...this.photos.values()].filter((p) => p.ownerId === ownerId);
   }
 
-  mine(ownerId: PlayerId): MyPhoto[] {
-    return this.byOwner(ownerId).map((p) => ({ id: p.id, caption: p.caption }));
+  /** freigegeben? Ohne Spielleitung (niemand verbunden) gilt alles als freigegeben. */
+  isApproved(p: StoredPhoto, moderatorId: PlayerId | null): boolean {
+    return p.approved || moderatorId === null || p.ownerId === moderatorId;
   }
 
-  counts(): Record<PlayerId, number> {
+  mine(ownerId: PlayerId, moderatorId: PlayerId | null): MyPhoto[] {
+    return this.byOwner(ownerId).map((p) => ({ id: p.id, caption: p.caption, approved: this.isApproved(p, moderatorId) }));
+  }
+
+  /** freigegebene Fotos je Person */
+  counts(moderatorId: PlayerId | null): Record<PlayerId, number> {
     const out: Record<PlayerId, number> = {};
-    for (const p of this.photos.values()) out[p.ownerId] = (out[p.ownerId] ?? 0) + 1;
+    for (const p of this.photos.values()) if (this.isApproved(p, moderatorId)) out[p.ownerId] = (out[p.ownerId] ?? 0) + 1;
     return out;
   }
 
-  list(): StoredPhoto[] {
-    return [...this.photos.values()].sort((a, b) => a.addedAt - b.addedAt);
+  /** nur freigegebene Fotos, älteste zuerst */
+  list(moderatorId: PlayerId | null): StoredPhoto[] {
+    return [...this.photos.values()].filter((p) => this.isApproved(p, moderatorId)).sort((a, b) => a.addedAt - b.addedAt);
+  }
+
+  /** wartet auf Freigabe, älteste zuerst */
+  pending(moderatorId: PlayerId | null): StoredPhoto[] {
+    return [...this.photos.values()].filter((p) => !this.isApproved(p, moderatorId)).sort((a, b) => a.addedAt - b.addedAt);
+  }
+
+  /** Spielleitung entscheidet: behalten oder löschen */
+  moderate(id: string, ok: boolean): void {
+    const p = this.photos.get(id);
+    if (!p) return;
+    if (ok) p.approved = true;
+    else this.photos.delete(id);
   }
 
   clear(): void {

@@ -13,6 +13,7 @@ import { HomeGrid } from '../launcher/HomeGrid';
 import { HomeTile } from '../launcher/HomeTile';
 import { LookAtTv } from '../game-menu/LookAtTv';
 import { PhotoShare } from '../photos/PhotoShare';
+import { PhotoModeration } from '../photos/PhotoModeration';
 import { PHOTO_GAME_IDS } from '../../shared/photos';
 import { PhoneRemote } from '../game-menu/PhoneRemote';
 import { TileArt } from '../launcher/TileArt';
@@ -103,6 +104,13 @@ export function MobileLobby({ room, me, status, onLeave }: { room: RoomSnapshot;
 
       {/* Spielleitung: Fernbedienung fürs Spielmenü */}
       {room.menu && canSelect && <PhoneRemote room={room} />}
+
+      {/* Spielleitung: neue Fotos freigeben */}
+      {room.controllerId === me.id && room.photoPending > 0 && (
+        <div className="mt-4">
+          <PhotoModeration room={room} />
+        </div>
+      )}
 
       {/* Foto-Spiel im Menü: Fotos teilen gleich hier oben */}
       {photoGame && (

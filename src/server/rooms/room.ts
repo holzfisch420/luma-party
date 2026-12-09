@@ -22,7 +22,7 @@ import type { AvatarConfig } from '../../shared/avatar';
 import { DEFAULT_GAME_ID, getGameMeta } from '../../games/game-catalog';
 import type { EmitTarget, FinalScores, GamePhoto, GamePlayer, GameServices } from '../game-engine/types';
 import { PhotoError, PhotoStore } from '../photos/photo-store';
-import { photoUrl } from '../../shared/photos';
+import { photoUrl, type PendingPhoto } from '../../shared/photos';
 import { GameSession, type SessionHost } from '../game-manager/game-session';
 import { getServerGame, listServerGames } from '../game-manager/server-game-registry';
 
@@ -111,7 +111,8 @@ export class Room implements SessionHost {
       results: this.results,
       menu: this.menu,
       welcome: this.welcome,
-      photoCounts: this.photos.counts(),
+      photoCounts: this.photos.counts(this.controllerId()),
+      photoPending: this.pendingPhotos().length,
       serverTime: Date.now(),
     };
   }
@@ -480,9 +481,17 @@ export class Room implements SessionHost {
 
   // ------------------------------------------------------------------ SessionHost
 
+  /** Fotos, die die Spielleitung noch freigeben muss (nur von Personen im Raum) */
+  pendingPhotos(): PendingPhoto[] {
+    return this.photos
+      .pending(this.controllerId())
+      .filter((p) => this.players.has(p.ownerId))
+      .map((p) => ({ id: p.id, ownerId: p.ownerId, caption: p.caption }));
+  }
+
   getPhotos(): GamePhoto[] {
     return this.photos
-      .list()
+      .list(this.controllerId())
       .filter((p) => this.players.has(p.ownerId))
       .map((p) => ({ id: p.id, ownerId: p.ownerId, caption: p.caption, url: photoUrl(this.code, p.id) }));
   }

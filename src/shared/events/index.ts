@@ -1,4 +1,4 @@
-import type { MyPhoto } from '../photos';
+import type { MyPhoto, PendingPhoto } from '../photos';
 /**
  * Typisierte Socket.IO-Events zwischen Client und Server.
  * Generisch gehalten: Spiele kommunizieren nur über `game:action`, `game:state` und `game:event`.
@@ -56,6 +56,8 @@ export interface ClientToServerEvents {
   /** Foto aus der Galerie (auf dem Handy verkleinert) teilen / beschriften / löschen / eigene auflisten */
   'photo:add': (data: { data: ArrayBuffer; caption?: string }, ack?: Ack<{ id: string }>) => void;
   'photo:caption': (data: { id: string; caption: string }, ack?: Ack) => void;
+  'photo:pending': (ack: Ack<PendingPhoto[]>) => void;
+  'photo:moderate': (data: { id: string; ok: boolean }, ack?: Ack) => void;
   'photo:remove': (data: { id: string }, ack?: Ack) => void;
   'photo:mine': (ack: Ack<MyPhoto[]>) => void;
 }

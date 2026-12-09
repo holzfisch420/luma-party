@@ -22,7 +22,9 @@ export function PhotoShare({ room, highlight = false }: { room: RoomSnapshot; hi
       .then(setPhotos)
       .catch(() => {});
   }, []);
-  useEffect(refresh, [refresh, room.code]);
+  // Freigabe durch die Spielleitung ändert die Zahlen im Raum → eigene Liste nachladen
+  const approvedTotal = Object.values(room.photoCounts ?? {}).reduce((a, b) => a + b, 0);
+  useEffect(refresh, [refresh, room.code, approvedTotal, room.photoPending]);
 
   const pick = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -34,7 +36,7 @@ export function PhotoShare({ room, highlight = false }: { room: RoomSnapshot; hi
       try {
         const blob = await downscalePhoto(list[i]!);
         const { id } = await emitWithAck<{ id: string }>('photo:add', { data: await blob.arrayBuffer() });
-        setPhotos((p) => [...p, { id, caption: '' }]);
+        setPhotos((p) => [...p, { id, caption: '', approved: false }]);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Ein Foto konnte nicht geteilt werden.');
       }
@@ -63,12 +65,13 @@ export function PhotoShare({ room, highlight = false }: { room: RoomSnapshot; hi
         <div className="min-w-0 flex-1">
           <div className="text-lg font-black leading-tight">Fotos für Foto-Spiele</div>
           <div className={`text-xs font-bold ${highlight ? 'text-white/75' : 'text-home-muted'}`}>
-            Du: {photos.length} · alle zusammen: {total}
+            Du: {photos.length} · freigegeben: {total}
+            {room.photoPending > 0 && ` · ${room.photoPending} warten`}
           </div>
         </div>
       </div>
       <p className={`mt-2 text-sm font-bold ${highlight ? 'text-white/85' : 'text-home-muted'}`}>
-        Teile ein paar Bilder aus deiner Galerie. Sie werden verkleinert, nur in diesem Raum gezeigt und gelöscht, wenn du gehst. Mit Beschreibung kommen sie auch in „Was ist das?“.
+        Teile ein paar Bilder aus deiner Galerie. Sie werden verkleinert, nur in diesem Raum gezeigt und gelöscht, wenn du gehst. Die Spielleitung gibt jedes Foto kurz frei. Mit Beschreibung kommen sie auch in „Was ist das?“.
       </p>
 
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => void pick(e.target.files)} />
@@ -90,6 +93,9 @@ export function PhotoShare({ room, highlight = false }: { room: RoomSnapshot; hi
               <motion.div key={p.id} layout initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} className="flex flex-col gap-1">
                 <div className="relative aspect-square overflow-hidden rounded-xl bg-black/10">
                   <img src={photoUrl(room.code, p.id)} alt="" className="size-full object-cover" loading="lazy" />
+                  {!p.approved && (
+                    <span className="absolute inset-x-1 bottom-1 rounded-md bg-black/65 px-1 py-0.5 text-center text-[10px] font-black text-amber-200">⏳ wartet auf Freigabe</span>
+                  )}
                   <button
                     type="button"
                     aria-label="Foto löschen"

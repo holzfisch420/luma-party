@@ -72,8 +72,13 @@ export function WessenTitleScreen({ room, items, focus, setFocus, activate, bloc
           </motion.h1>
           <p className="mt-[2vh] text-[min(1.7vw,3vh)] font-bold text-[#fecaca]/80">Wer hat das bloss auf dem Handy?</p>
           <div className="mt-[2vh] inline-flex items-center gap-2 rounded-full border border-[#fca5a5]/40 bg-black/30 px-4 py-1.5 text-[min(1.4vw,2.5vh)] font-black text-[#fde68a]">
-            📸 {photos} {photos === 1 ? 'Foto' : 'Fotos'} von {counts.length} {counts.length === 1 ? 'Person' : 'Personen'} geteilt
+            📸 {photos} {photos === 1 ? 'Foto' : 'Fotos'} von {counts.length} {counts.length === 1 ? 'Person' : 'Personen'} freigegeben
           </div>
+          {room.photoPending > 0 && (
+            <div className="ml-2 mt-[2vh] inline-flex items-center gap-2 rounded-full bg-amber-400/90 px-4 py-1.5 text-[min(1.4vw,2.5vh)] font-black text-[#3b0a0a]">
+              ⏳ {room.photoPending} warten auf Freigabe
+            </div>
+          )}
         </div>
 
         {/* Menü als Sofortbilder */}

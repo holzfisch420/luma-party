@@ -22,15 +22,34 @@ describe('Foto-Speicher', () => {
     s.add('p1', new Uint8Array(jpeg()).buffer, '');
     s.add('p2', jpeg(), 'Strand');
     expect(a.caption).toBe('Mein Hund');
-    expect(s.counts()).toEqual({ p1: 2, p2: 1 });
+    expect(s.counts(null)).toEqual({ p1: 2, p2: 1 });
     s.setCaption('p1', a.id, 'Bello');
-    expect(s.mine('p1')[0]).toEqual({ id: a.id, caption: 'Bello' });
+    expect(s.mine('p1', null)[0]).toEqual({ id: a.id, caption: 'Bello', approved: true });
     // fremde Fotos lassen sich nicht ändern oder löschen
     expect(() => s.setCaption('p2', a.id, 'x')).toThrow(PhotoError);
     s.remove('p2', a.id);
     expect(s.get(a.id)).toBeDefined();
     s.removeOwner('p1');
-    expect(s.counts()).toEqual({ p2: 1 });
+    expect(s.counts(null)).toEqual({ p2: 1 });
+  });
+
+  it('Spielleitung gibt Fotos frei: nur freigegebene zählen und kommen ins Spiel', () => {
+    const s = new PhotoStore();
+    const own = s.add('lead', jpeg(), 'meins', true);
+    const a = s.add('p1', jpeg(), 'Katze');
+    const b = s.add('p2', jpeg(), 'Schrott');
+    expect(s.counts('lead')).toEqual({ lead: 1 });
+    expect(s.pending('lead').map((p) => p.id)).toEqual([a.id, b.id]);
+    expect(s.mine('p1', 'lead')[0]!.approved).toBe(false);
+    s.moderate(a.id, true);
+    s.moderate(b.id, false);
+    expect(s.get(b.id)).toBeUndefined();
+    expect(s.list('lead').map((p) => p.id)).toEqual([own.id, a.id]);
+    expect(s.pending('lead')).toEqual([]);
+    // eigene Fotos der (neuen) Spielleitung brauchen keine Freigabe
+    const c = s.add('p2', jpeg(), '');
+    expect(s.pending('p2')).toEqual([]);
+    expect(s.pending('lead').map((p) => p.id)).toEqual([c.id]);
   });
 
   it('lehnt zu große, falsche und zu viele Fotos ab', () => {
