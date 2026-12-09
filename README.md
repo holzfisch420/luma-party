@@ -164,7 +164,7 @@ Hier larpt man also so hart, dass alle es glauben.
 - **Aura:** Wahrheit gefunden +1000 · je Person, die auf deinen Larp reinfällt +500 · auf Meister Larp reingefallen −500 ·
   je W +100. Antworten, die (fast) die Wahrheit sind, lehnt der Server ab.
 - **Drei Runden:** Aufwärmen (×1), Doppelte Aura (×2) und der Endboss-Larp im Finale (×3, eine Frage).
-- **76 Fakten** in fünf Themen (Tiere, Geschichte, Mittelalter, Internet & Popkultur, Wissenschaft & Welt). Einstellungen:
+- **147 Fakten** in sechs Themen (Tiere, Geschichte, Mittelalter, Internet & Popkultur, Wissenschaft & Welt, Absurd & Kurios). Einstellungen:
   Fragen pro Runde, Zeit zum Larpen, Themen, Stimme an/aus.
 - **Musik:** eigener „Mittelalter-Phonk“ (Laute, Mönchschor, Kuhglocke, verzerrte 808), komplett per Code erzeugt mit
   `node scripts/larp-audio.mjs` – dazu passende Cutscene-Effekte (Braam, Riser, Impact).
@@ -300,7 +300,7 @@ eigene Grafik, eigene Level.
   Martinshorn wenn die Polizei nah ist, Countdown, Fanfare und Fluchtmelodie (Web Audio, keine Dateien).
 
 ### Kettenchaos (Panzer-Arena)
-Eigenes Panzer-Partyspiel in Draufsicht für **2–8 Spieler**, inspiriert von klassischen Panzer-Minispielen –
+Eigenes Panzer-Partyspiel in Draufsicht für **2–12 Spieler**, inspiriert von klassischen Panzer-Minispielen –
 mit eigenen Grafiken, eigenem Namen und eigenen Arenen.
 
 - **Steuerung:** drei Knöpfe. **Fahrknopf** gedrückt = sofort vorwärts, losgelassen = auf der Stelle drehen,

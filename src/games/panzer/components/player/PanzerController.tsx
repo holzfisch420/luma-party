@@ -48,7 +48,7 @@ export function PanzerController({ room, me, state, sendAction }: PlayerViewProp
         <div className="grid h-full place-items-center p-6 text-center text-white">
           <div>
             <div className="text-4xl font-black">Arena voll!</div>
-            <p className="mt-2 font-bold text-white/80">Es können höchstens 8 Panzer mitfahren – schau am Fernseher zu.</p>
+            <p className="mt-2 font-bold text-white/80">Es können höchstens 12 Panzer mitfahren – schau am Fernseher zu.</p>
           </div>
         </div>
       </Shell>

@@ -333,6 +333,9 @@ function buildWalls(rows: string[]): Rect[] {
 const isFloor = (rows: string[], x: number, y: number) => x >= 0 && y >= 0 && x < MAP_W && y < MAP_H && rows[y]![x] !== '#';
 
 /** 8 Startpunkte: freie Kacheln mit freier Umgebung, möglichst weit voneinander entfernt */
+/** so viele Startplätze wie Spieler maximal (12) */
+export const SPAWN_COUNT = 12;
+
 function buildSpawns(rows: string[]): { x: number; y: number }[] {
   const freeAround = (x: number, y: number) => {
     let free = 0;
@@ -348,7 +351,7 @@ function buildSpawns(rows: string[]): { x: number; y: number }[] {
   }
   // Start in der Ecke oben links, dann jeweils der am weitesten entfernte Punkt
   const chosen = [pool.reduce((a, b) => (a.x + a.y <= b.x + b.y ? a : b))];
-  while (chosen.length < 8) {
+  while (chosen.length < SPAWN_COUNT) {
     let best = pool[0]!;
     let bestD = -1;
     for (const p of pool) {

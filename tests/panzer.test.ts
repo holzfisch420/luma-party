@@ -56,8 +56,8 @@ describe('Kettenchaos – Karten & Geometrie', () => {
     expect(MAPS.length).toBeGreaterThanOrEqual(12);
     for (const m of MAPS) {
       expect(validateMap(m), m.id).toBeNull();
-      expect(m.spawns).toHaveLength(8);
-      expect(new Set(m.spawns.map((s) => `${s.x},${s.y}`)).size, m.id).toBe(8);
+      expect(m.spawns).toHaveLength(12);
+      expect(new Set(m.spawns.map((s) => `${s.x},${s.y}`)).size, m.id).toBe(12);
     }
   });
   it('Laser geht geradeaus bis zur Wand', () => {

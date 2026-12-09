@@ -65,12 +65,12 @@ export function PanzerHostView({ room, state }: HostViewProps<PanzerPublicState>
         <div className="flex items-center gap-2 text-xl font-black">
           <span className="text-white/70">Runde</span> {Math.max(1, pub.round)}
         </div>
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-5">
+        <div className={`flex min-w-0 flex-1 items-center justify-center ${sorted.length > 8 ? 'gap-3' : 'gap-5'}`}>
           {sorted.map((p) => {
             const out = pub.phase !== 'colors' && pub.round > 0 && (!p.inRound || !p.alive);
             return (
               <div key={p.playerId} className={`flex items-center gap-1.5 transition-opacity ${out ? 'opacity-40' : ''}`} title={playerOf(p.playerId)?.name}>
-                <TankIcon color={p.color} className="size-9" dead={out} />
+                <TankIcon color={p.color} className={sorted.length > 8 ? 'size-7' : 'size-9'} dead={out} />
                 <span className="text-2xl font-black tabular-nums">{p.score}</span>
               </div>
             );
@@ -181,22 +181,22 @@ function ColorLobby({ pub, room }: { pub: PanzerPublicState; room: HostViewProps
       <div className="hazard absolute inset-x-0 top-0 h-4 opacity-90" />
       <div className="hazard absolute inset-x-0 bottom-0 h-4 opacity-90" />
       <div className="text-center">
-        <motion.div initial={{ scale: 1.6, rotate: -6, opacity: 0 }} animate={{ scale: 1, rotate: -3, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 12 }} className="stencil text-[9rem] leading-none">
+        <motion.div initial={{ scale: 1.6, rotate: -6, opacity: 0 }} animate={{ scale: 1, rotate: -3, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 12 }} className={`stencil leading-none ${sorted.length > 8 ? 'text-[6rem]' : 'text-[9rem]'}`}>
           KETTENCHAOS
         </motion.div>
         <div className="mx-auto mt-3 w-fit rounded bg-[#1e1e1e]/80 px-4 py-1 font-bangers text-2xl tracking-[0.15em] text-[#f2c12e]">Wählt eure Panzerfarbe auf dem Handy</div>
       </div>
-      <div className="grid grid-cols-4 gap-4">
+      <div className={`grid gap-4 ${sorted.length > 8 ? 'grid-cols-6' : 'grid-cols-4'}`}>
         {sorted.map((p) => {
           const player = room.players.find((x) => x.id === p.playerId);
           return (
-            <motion.div key={p.playerId} layout className="flat-card relative flex w-44 flex-col items-center gap-1 px-3 pb-3 pt-4">
+            <motion.div key={p.playerId} layout className={`flat-card relative flex w-44 flex-col items-center gap-1 px-3 ${sorted.length > 8 ? 'pb-2 pt-2' : 'pb-3 pt-4'}`}>
               {p.ready && (
                 <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-[#34a853] text-white">
                   <Check className="size-4" strokeWidth={3.5} />
                 </span>
               )}
-              <TankIcon color={p.color} className="size-20" angle={-60} />
+              <TankIcon color={p.color} className={sorted.length > 8 ? 'size-14' : 'size-20'} angle={-60} />
               <div className="max-w-full truncate text-lg font-black">{player?.name}</div>
               <div className="text-sm font-bold text-[#5f6368]">{p.ready ? 'Bereit' : TANK_COLORS[p.color]!.name}</div>
             </motion.div>

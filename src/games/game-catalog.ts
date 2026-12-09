@@ -23,7 +23,29 @@ import { wasMeta } from './wasistdas/game-config';
 import { wessenMeta } from './wessen/game-config';
 import { flitzerMeta } from './flitzer/game-config';
 
-export const GAME_CATALOG: GameMeta[] = [montagsmalerMeta, vollmondMeta, imposterMeta, echtMeta, larpMeta, ploppMeta, wortMeta, klingenMeta, racerMeta, flitzerMeta, huhnMeta, panzerMeta, wurfMeta, theaterMeta, kinoMeta, wasMeta, wessenMeta, schachMeta, muehleMeta];
+export const GAME_CATALOG: GameMeta[] = [
+  // zuerst die Favoriten, in dieser Reihenfolge
+  montagsmalerMeta,
+  ploppMeta,
+  klingenMeta,
+  flitzerMeta,
+  panzerMeta,
+  wasMeta,
+  wessenMeta,
+  // danach der Rest
+  vollmondMeta,
+  imposterMeta,
+  echtMeta,
+  larpMeta,
+  wortMeta,
+  racerMeta,
+  huhnMeta,
+  wurfMeta,
+  theaterMeta,
+  kinoMeta,
+  schachMeta,
+  muehleMeta,
+];
 
 export const DEFAULT_GAME_ID = montagsmalerMeta.id;
 

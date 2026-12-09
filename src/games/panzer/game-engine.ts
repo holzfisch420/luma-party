@@ -36,7 +36,7 @@ import {
   type RoundStartEvent,
 } from './types';
 
-const MAX_SLOTS = 8;
+const MAX_SLOTS = panzerMeta.maxPlayers;
 const STEP = 1 / PHYS.tickHz;
 
 interface Tank {

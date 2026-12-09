@@ -1,5 +1,5 @@
 /**
- * Kettenchaos – Panzer-Arena für bis zu 8 Spieler.
+ * Kettenchaos – Panzer-Arena für bis zu 12 Spieler.
  * Metadaten, Einstellungen, Farben, Power-ups und Spielkonstanten (Client + Server).
  */
 import { z } from 'zod';
@@ -12,9 +12,9 @@ export const panzerMeta: GameMeta = {
   name: 'Kettenchaos',
   tagline: 'Fahren. Drehen. Feuer!',
   description:
-    'Wilde Panzer-Arena für bis zu 8 Spieler: gesteuert mit Fahrknopf, Feuer und Item. Power-ups verändern alles – der letzte Panzer gewinnt die Runde.',
+    'Wilde Panzer-Arena für bis zu 12 Spieler: gesteuert mit Fahrknopf, Feuer und Item. Power-ups verändern alles – der letzte Panzer gewinnt die Runde.',
   minPlayers: 2,
-  maxPlayers: 8,
+  maxPlayers: 12,
   durationMinutes: [5, 15],
   status: 'available',
   theme: { from: '#f6c453', via: '#e8873a', to: '#7a4b2a', accent: '#e8873a' },

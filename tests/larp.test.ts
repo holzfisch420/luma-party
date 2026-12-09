@@ -22,6 +22,15 @@ describe('Larpmaxxer – Fakten', () => {
     expect(factsFor(['mittelalter']).every((f) => f.cat === 'mittelalter')).toBe(true);
   });
 
+  it('ältere gespeicherte Einstellungen bekommen das neue Thema „Absurd & Kurios“', () => {
+    const old = parseLarpSettings({ categories: ['tiere', 'geschichte', 'mittelalter', 'popkultur', 'welt'] });
+    expect(old.categories).toContain('kurios');
+    expect(parseLarpSettings({ categories: ['tiere'] }).categories).toEqual(['tiere']);
+    // nach der Umstellung bleibt eine bewusste Abwahl erhalten
+    expect(parseLarpSettings({ categories: ['tiere', 'geschichte', 'mittelalter', 'popkultur', 'welt'], catsVersion: 2 }).categories).not.toContain('kurios');
+    expect(factsFor(['kurios']).length).toBeGreaterThanOrEqual(20);
+  });
+
   it('erkennt Antworten, die (fast) die Wahrheit sind', () => {
     const f = { a: 'Kaninchen', alts: ['Hasen'] };
     expect(isTooTrue(f, 'kaninchen')).toBe(true);

@@ -24,7 +24,8 @@ export const larpMeta: GameMeta = {
 };
 
 export const ANSWER_MAX = 50;
-export const CATEGORIES: FactCategory[] = ['tiere', 'geschichte', 'mittelalter', 'popkultur', 'welt'];
+export const CATEGORIES: FactCategory[] = ['tiere', 'geschichte', 'mittelalter', 'popkultur', 'welt', 'kurios'];
+const OLD_CATEGORIES: FactCategory[] = ['tiere', 'geschichte', 'mittelalter', 'popkultur', 'welt'];
 
 export const larpSettingsSchema = z.object({
   /** Fragen pro Runde (Runde 1 und 2; das Finale hat immer eine) */
@@ -33,13 +34,20 @@ export const larpSettingsSchema = z.object({
   categories: z.array(z.enum(CATEGORIES as [FactCategory, ...FactCategory[]])).max(CATEGORIES.length),
   /** Meister Larp spricht mit der Systemstimme */
   voice: z.boolean(),
+  /** Stand der Themenliste – ältere gespeicherte Einstellungen bekommen neue Themen dazu */
+  catsVersion: z.number().int().optional(),
 });
 export type LarpSettings = z.infer<typeof larpSettingsSchema>;
 
-export const DEFAULT_LARP_SETTINGS: LarpSettings = { perRound: 3, writeSeconds: 60, categories: [...CATEGORIES], voice: true };
+export const DEFAULT_LARP_SETTINGS: LarpSettings = { perRound: 3, writeSeconds: 60, categories: [...CATEGORIES], voice: true, catsVersion: 2 };
 
 export function parseLarpSettings(raw: unknown): LarpSettings {
-  const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<LarpSettings>;
+  const obj = { ...((raw && typeof raw === 'object' ? raw : {}) as Partial<LarpSettings>) };
+  // „Absurd & Kurios“ kam später dazu: ältere Einstellungen mit allen alten Themen bekommen es automatisch
+  if ((obj.catsVersion ?? 1) < 2) {
+    if (Array.isArray(obj.categories) && OLD_CATEGORIES.every((c) => obj.categories!.includes(c)) && !obj.categories.includes('kurios')) obj.categories = [...obj.categories, 'kurios'];
+    obj.catsVersion = 2;
+  }
   return larpSettingsSchema.parse({ ...DEFAULT_LARP_SETTINGS, ...obj });
 }
 
