@@ -5,7 +5,7 @@
 import { audioCtx, sfxBus } from '../../../../app/audio/engine';
 import { playSfx, preloadSfx } from '../../../../app/audio/sfx';
 
-preloadSfx(['count-tick', 'count-go', 'checkpoint', 'crash', 'thunk-1', 'thunk-2', 'thunk-3', 'whoosh-big', 'powerup', 'win', 'cheer', 'fanfare', 'splash', 'boing']);
+preloadSfx(['count-tick', 'count-go', 'checkpoint', 'crash', 'thunk-1', 'thunk-2', 'thunk-3', 'whoosh-big', 'powerup', 'win', 'cheer', 'fanfare', 'splash', 'boing', 'explosion-small', 'whoosh', 'applause']);
 
 export const flitzerSounds = {
   beep: (go = false) => playSfx(go ? 'count-go' : 'count-tick', { vol: 0.8 }),
@@ -17,6 +17,14 @@ export const flitzerSounds = {
   crash: () => playSfx('crash', { vol: 0.55, vary: 0.1 }),
   respawn: () => playSfx('boing', { vol: 0.4 }),
   checkpoint: () => playSfx('checkpoint', { vol: 0.35 }),
+  splash: (v: number) => playSfx('splash', { vol: Math.min(0.8, 0.3 + v / 1500), vary: 0.1 }),
+  burn: () => {
+    playSfx('explosion-small', { vol: 0.5 });
+    playSfx('aww', { vol: 0.3, delay: 0.2 });
+  },
+  pad: () => playSfx('boing', { vol: 0.55, vary: 0.15 }),
+  geyser: () => playSfx('whoosh-big', { vol: 0.6, rate: 0.7 }),
+  podium: () => playSfx('applause', { vol: 0.5 }),
   finish: (place: number) => {
     playSfx(place === 1 ? 'win' : 'fanfare', { vol: 0.75 });
     playSfx('cheer', { vol: place === 1 ? 0.6 : 0.35, delay: 0.15 });

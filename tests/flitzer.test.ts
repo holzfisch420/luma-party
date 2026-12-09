@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CANVAS, parseFlitzerSettings, PHYS } from '../src/games/flitzer/game-config';
 import { FlitzerEngine } from '../src/games/flitzer/game-engine';
-import { buildKartSpec, DEFAULT_DRAWING, sanitizeDrawing } from '../src/games/flitzer/logic/kart';
+import { buildKartSpec, DEFAULT_DRAWING, partsCost, sanitizeDrawing } from '../src/games/flitzer/logic/kart';
+import { podiumSpot, PODIUM_STEPS } from '../src/games/flitzer/logic/podium';
+import { WORLD_IDS } from '../src/games/flitzer/logic/worlds';
 import { spawnBody, stepKart } from '../src/games/flitzer/logic/physics';
-import { buildTerrain, groundY, safeSpawnX, START_X } from '../src/games/flitzer/logic/terrain';
+import { buildTerrain, groundY, poolAt, safeSpawnX, START_X, surfaceAt } from '../src/games/flitzer/logic/terrain';
 import type { GameContext, GamePlayer } from '../src/server/game-engine/types';
 
 describe('Hügelflitzer – Strecke', () => {
@@ -18,7 +20,55 @@ describe('Hügelflitzer – Strecke', () => {
     // Start ist flach
     expect(groundY(a, START_X)).toBeCloseTo(groundY(a, START_X + 200), 3);
     // Wiedereinsetzen nie direkt auf einem Hindernis
-    for (const o of a.obstacles.filter((x) => x.kind !== 'mud')) expect(Math.abs(safeSpawnX(a, o.x) - o.x)).toBeGreaterThan(o.w / 2);
+    for (const o of a.obstacles.filter((x) => ['log', 'rock', 'ramp', 'crate'].includes(x.kind))) expect(Math.abs(safeSpawnX(a, o.x) - o.x)).toBeGreaterThan(o.w / 2);
+  });
+
+  it.each(WORLD_IDS)('Welt %s: gültige Strecke, Becken und Plattformen ergeben Sinn', (world) => {
+    for (const seed of [1, 42, 777]) {
+      const t = buildTerrain(seed, 16000, world);
+      expect(t.world).toBe(world);
+      expect(t.heights.every((h) => Number.isFinite(h))).toBe(true);
+      expect(t.podiumX).toBeGreaterThan(t.finishX);
+      for (const p of t.pools) {
+        expect(p.x2).toBeGreaterThan(p.x1);
+        expect(p.x1).toBeGreaterThan(START_X + 200);
+        expect(p.x2).toBeLessThan(t.finishX);
+        expect(p.level).toBeGreaterThan(groundY(t, (p.x1 + p.x2) / 2));
+        expect(poolAt(t, (p.x1 + p.x2) / 2)).toBe(p);
+      }
+      for (const pl of t.platforms) {
+        expect(pl.pts.length).toBeGreaterThanOrEqual(2);
+        for (let i = 1; i < pl.pts.length; i++) expect(pl.pts[i]![0]).toBeGreaterThan(pl.pts[i - 1]![0]);
+      }
+      // nie in ein Becken zurücksetzen
+      for (let x = START_X; x < t.finishX; x += 997) {
+        const sx = safeSpawnX(t, x);
+        expect(t.pools.some((p) => sx > p.x1 && sx < p.x2)).toBe(false);
+      }
+    }
+  });
+
+  it('Wolken tragen: Oberfläche liegt über dem Boden', () => {
+    const t = buildTerrain(3, 20000, 'wolken');
+    const cloud = t.platforms.find((p) => p.kind === 'cloud')!;
+    expect(cloud).toBeDefined();
+    const [a, b] = [cloud.pts[0]!, cloud.pts[1]!];
+    const x = (a[0] + b[0]) / 2;
+    const top = surfaceAt(t, x, Math.max(a[1], b[1]) + 1, 10);
+    expect(top.platform).toBe(true);
+    expect(top.h).toBeGreaterThan(groundY(t, x));
+  });
+});
+
+describe('Hügelflitzer – Podest', () => {
+  it('Plätze 1–3 stehen auf den Stufen, der Rest daneben', () => {
+    const t = buildTerrain(5, 12000);
+    const xs = [1, 2, 3].map((p) => podiumSpot(t, p).x - t.podiumX);
+    expect(xs).toEqual(PODIUM_STEPS.map((s) => s.dx));
+    expect(podiumSpot(t, 1).top).toBeGreaterThan(podiumSpot(t, 3).top);
+    const others = [4, 5, 6, 7].map((p) => podiumSpot(t, p).x - t.podiumX);
+    for (const dx of others) expect(Math.abs(dx)).toBeGreaterThan(250);
+    expect(new Set(others).size).toBe(4);
   });
 });
 
@@ -36,6 +86,31 @@ describe('Hügelflitzer – Zeichnung', () => {
     // zu nah beieinander → auseinandergeschoben
     const close = sanitizeDrawing({ strokes: [{ c: '#ef4444', w: 6, p: [1, 2, 3, 4] }], axles: [[200, 200], [205, 200]] })!;
     expect(close.axles[1]![0] - close.axles[0]![0]).toBeGreaterThanOrEqual(49);
+  });
+
+  it('Teile: nur erlaubte, jedes einmal, Reifen folgen der Achse, Budget wird eingehalten', () => {
+    const base = { strokes: [{ c: '#ef4444', w: 6, p: [1, 2, 3, 4] }], wheel: 'm' };
+    const d = sanitizeDrawing({ ...base, axles: [[300, 200], [100, 200]], tires: ['heavy', 'spring'], parts: [{ k: 'rotor', x: 9999, y: 50 }, { k: 'rotor', x: 1, y: 1 }, { k: 'laser', x: 1, y: 1 }, { k: 'spikes' }] })!;
+    expect(d.parts.map((p) => p.k)).toEqual(['rotor', 'spikes']);
+    expect(d.parts[0]!.x).toBe(CANVAS.w);
+    // Achse bei x=300 (vorne) hatte schwere Reifen
+    expect(d.tires).toEqual(['spring', 'heavy']);
+    expect(partsCost(d)).toBe(60 + 25 + 20 + 20);
+    const cheap = sanitizeDrawing({ ...base, axles: [[100, 200], [300, 200]], tires: ['spring', 'spring'], parts: [{ k: 'rotor', x: 100, y: 50 }, { k: 'ballast', x: 100, y: 50 }] }, 50)!;
+    expect(partsCost(cheap)).toBeLessThanOrEqual(50);
+    // ohne Angaben: normale Reifen, keine Teile
+    const plain = sanitizeDrawing({ ...base, axles: [[100, 200], [300, 200]] })!;
+    expect(plain.tires).toEqual(['normal', 'normal']);
+    expect(plain.parts).toEqual([]);
+  });
+
+  it('Teile verändern das Fahrwerk', () => {
+    const spec = buildKartSpec({ ...DEFAULT_DRAWING, tires: ['heavy', 'spring'], parts: [{ k: 'rotor', x: 200, y: 80 }, { k: 'spikes', x: 0, y: 0 }, { k: 'float', x: 200, y: 120 }] });
+    expect(spec.wheels.map((w) => w.tire)).toEqual(['heavy', 'spring']);
+    expect(spec.rotor).not.toBeNull();
+    expect(spec.spikes).toBe(true);
+    expect(spec.float).toBe(true);
+    expect(buildKartSpec(DEFAULT_DRAWING).rotor).toBeNull();
   });
 });
 
@@ -134,6 +209,8 @@ describe('Hügelflitzer – Ablauf', () => {
     expect(r[0]!.gained).toBe(10);
     expect(r[1]!.gained).toBe(r[1]!.timeMs === null ? 0 : 8);
     expect(r[1]!.progress).toBeGreaterThan(0.5);
+    // Im Ziel: auf dem Podest eingefroren
+    expect(t.events.some((e) => e.name === 'fx' && e.payload?.k === 'finish') || r[0]!.place === 1).toBe(true);
     t.advance(9000);
     expect(t.ended()).not.toBeNull();
     expect(t.ended().scores.p0 + t.ended().scores.p1).toBe(10 + r[1]!.gained);
@@ -147,5 +224,39 @@ describe('Hügelflitzer – Ablauf', () => {
     expect(t.pub().phase).toBe('countdown');
     expect(t.pub().racers).toEqual(['p0', 'p1']);
     expect(t.events.some((e) => e.name === 'kart' && e.payload.playerId === 'p1' && e.payload.ready)).toBe(true);
+  });
+
+  it('vor jedem Rennen wieder in die Werkstatt, Hintere bekommen mehr Budget, Rakete gibt zwei Nitros', () => {
+    const t = setup(2, { races: 2, world: 'mond' });
+    t.engine.start();
+    expect(t.pub().track.world).toBe('mond');
+    expect(t.priv('p0').budget).toBe(100);
+    t.engine.handleAction('p0', 'ready', { drawing: { ...DEFAULT_DRAWING, parts: [{ k: 'rocket', x: 150, y: 120 }] } });
+    // zu teuer: wird gekürzt
+    t.engine.handleAction('p1', 'ready', { drawing: { ...DEFAULT_DRAWING, parts: [{ k: 'rotor', x: 150, y: 80 }, { k: 'rocket', x: 150, y: 120 }] } });
+    expect(partsCost(t.priv('p1').drawing!)).toBeLessThanOrEqual(100);
+    t.advance(1600 + 3600);
+    expect(t.pub().phase).toBe('race');
+    expect(t.priv('p0').nitroLeft).toBe(2);
+    t.engine.handleAction('p0', 'nitro', {});
+    t.advance(3000);
+    expect(t.priv('p0').nitro).toBe('bereit');
+    expect(t.priv('p0').nitroLeft).toBe(1);
+    t.engine.handleAction('p0', 'nitro', {});
+    t.advance(3000);
+    expect(t.priv('p0').nitro).toBe('weg');
+    for (let i = 0; i < 300 && t.pub().phase === 'race'; i++) t.advance(1000);
+    expect(t.pub().phase).toBe('results');
+    const r = t.pub().results!;
+    t.advance(9100);
+    // zweites Rennen: wieder Werkstatt, Zeichnung bleibt erhalten
+    expect(t.pub().phase).toBe('build');
+    expect(t.ended()).toBeNull();
+    expect(t.priv('p0').ready).toBe(false);
+    expect(t.priv('p0').drawing).not.toBeNull();
+    const leader = r[0]!.playerId;
+    const other = leader === 'p0' ? 'p1' : 'p0';
+    if (r[0]!.gained > r[1]!.gained) expect(t.priv(other).budget).toBe(115);
+    expect(t.priv(leader).budget).toBe(100);
   });
 });

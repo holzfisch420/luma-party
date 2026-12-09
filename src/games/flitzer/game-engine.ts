@@ -8,10 +8,12 @@
  */
 import type { GameContext, GameEngine, GamePlayer, ServerGameModule, TimerHandle, Viewer } from '../../server/game-engine/types';
 import type { PlayerId } from '../../shared/types/room';
-import { DEFAULT_FLITZER_SETTINGS, flitzerMeta, LENGTHS, parseFlitzerSettings, PHYS, PLACE_POINTS, TIMING, type FlitzerSettings } from './game-config';
+import { BUDGET, DEFAULT_FLITZER_SETTINGS, flitzerMeta, LENGTHS, parseFlitzerSettings, PHYS, PLACE_POINTS, TIMING, type FlitzerSettings } from './game-config';
 import { buildKartSpec, DEFAULT_DRAWING, sanitizeDrawing, type KartSpec } from './logic/kart';
 import { spawnBody, stepKart, type KartBody } from './logic/physics';
-import { buildTerrain, safeSpawnX, START_X, type Terrain } from './logic/terrain';
+import { podiumPose } from './logic/podium';
+import { buildTerrain, poolAt, safeSpawnX, START_X, type Terrain } from './logic/terrain';
+import { WORLD_IDS, type WorldId } from './logic/worlds';
 import {
   FLITZER_EVENTS,
   KART_FLAG,
@@ -49,6 +51,10 @@ interface Kart {
   stuckMs: number;
   lastResetAt: number;
   points: number;
+  budget: number;
+  nitroLeft: number;
+  /** Lava-Unfälle je Becken (nach dem zweiten darf man drüber) */
+  burns: Map<number, number>;
 }
 
 export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPrivateState> {
@@ -70,17 +76,49 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
   private results: RaceResult[] | null = null;
   private graceTimer: TimerHandle | null = null;
   private finished = false;
+  private world: WorldId = 'wiese';
+  private usedWorlds: WorldId[] = [];
 
   constructor(
     private readonly ctx: GameContext,
     private readonly settings: FlitzerSettings,
   ) {
-    this.terrain = buildTerrain(this.seed, LENGTHS[settings.length], PHYS.checkpointEvery);
+    this.terrain = buildTerrain(this.seed, LENGTHS[settings.length], 'wiese', PHYS.checkpointEvery);
   }
 
   start(): void {
     for (const p of this.ctx.getPlayers()) this.addKart(p.id);
-    this.setPhase('build', this.settings.buildSeconds * 1000, () => this.startRace());
+    this.beginBuild();
+  }
+
+  /** Werkstatt vor jedem Rennen: Welt festlegen, Budget verteilen, Teile kaufen */
+  private beginBuild() {
+    this.world = this.pickWorld();
+    this.terrain = buildTerrain(this.seed, LENGTHS[this.settings.length], this.world, PHYS.checkpointEvery);
+    const ks = [...this.karts.values()];
+    for (const k of ks) {
+      const ahead = ks.filter((o) => o.points > k.points).length;
+      k.budget = BUDGET.base + BUDGET.perRankBehind * ahead;
+      k.ready = false;
+      k.spec = null;
+      k.inRace = false;
+      k.body = null;
+    }
+    this.finishOrder = [];
+    const secs = this.race === 0 ? this.settings.buildSeconds : Math.min(this.settings.buildSeconds, TIMING.shopSeconds);
+    this.setPhase('build', secs * 1000, () => this.startRace());
+  }
+
+  private pickWorld(): WorldId {
+    if (this.settings.world !== 'mix') return this.settings.world;
+    let pool = WORLD_IDS.filter((w) => !this.usedWorlds.includes(w));
+    if (!pool.length) {
+      this.usedWorlds = [];
+      pool = WORLD_IDS.filter((w) => w !== this.world);
+    }
+    const w = pool[Math.floor(Math.random() * pool.length)]!;
+    this.usedWorlds.push(w);
+    return w;
   }
 
   dispose(): void {
@@ -92,7 +130,7 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
   private addKart(id: PlayerId): Kart {
     let k = this.karts.get(id);
     if (!k) {
-      k = { playerId: id, drawing: null, ready: false, lastPreviewAt: 0, spec: null, body: null, slot: -1, inRace: false, gas: false, back: false, nitro: 'bereit', finished: false, finishMs: null, nextCp: 0, bestX: 0, stuckMs: 0, lastResetAt: 0, points: 0 };
+      k = { playerId: id, drawing: null, ready: false, lastPreviewAt: 0, spec: null, body: null, slot: -1, inRace: false, gas: false, back: false, nitro: 'bereit', finished: false, finishMs: null, nextCp: 0, bestX: 0, stuckMs: 0, lastResetAt: 0, points: 0, budget: BUDGET.base, nitroLeft: 1, burns: new Map() };
       this.karts.set(id, k);
     }
     return k;
@@ -113,7 +151,7 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
       races: this.settings.races,
       phaseEndsAt: this.phaseEndsAt,
       raceStartAt: this.raceStartAt,
-      track: { seed: this.seed, length: this.terrain.length },
+      track: { seed: this.seed, length: this.terrain.length, world: this.world },
       ready: [...this.karts.values()].filter((k) => k.ready).map((k) => k.playerId),
       racers: this.racers().map((k) => k.playerId),
       finished: [...this.finishOrder],
@@ -125,7 +163,16 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
 
   getPrivateState(playerId: PlayerId): FlitzerPrivateState {
     const k = this.karts.get(playerId);
-    return { ready: !!k?.ready, drawing: k?.drawing ?? null, place: this.placeOf(playerId), progress: this.progressOf(k), nitro: k?.nitro ?? 'bereit' };
+    return {
+      ready: !!k?.ready,
+      drawing: k?.drawing ?? null,
+      place: this.placeOf(playerId),
+      progress: this.progressOf(k),
+      nitro: k?.nitro ?? 'bereit',
+      nitroLeft: k?.nitroLeft ?? 1,
+      budget: k?.budget ?? BUDGET.base,
+      rotor: k?.spec?.rotor && k.body ? Math.round(k.body.rotorE * 100) / 100 : null,
+    };
   }
 
   private progressOf(k: Kart | undefined): number {
@@ -168,7 +215,7 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
         k.drawing = d;
         this.ctx.emit(FLITZER_EVENTS.kart, { playerId, drawing: d, ready: false } satisfies KartEvent, { to: 'host' });
       } else if (type === 'ready') {
-        const d = sanitizeDrawing(data.drawing);
+        const d = sanitizeDrawing(data.drawing, k.budget);
         if (!d) {
           this.ctx.notify(playerId, 'error', 'Zeichne etwas und setze beide Achsen.');
           return;
@@ -191,8 +238,9 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
       k.back = data.b === true && !k.gas;
       return;
     }
-    if (type === 'nitro' && this.phase === 'race' && k.inRace && !k.finished && k.nitro === 'bereit' && k.body) {
+    if (type === 'nitro' && this.phase === 'race' && k.inRace && !k.finished && k.nitro === 'bereit' && k.nitroLeft > 0 && k.body) {
       k.nitro = 'aktiv';
+      k.nitroLeft--;
       k.body.nitroMs = PHYS.nitroMs;
       this.fx.push({ t: 'nitro', s: k.slot });
       this.ctx.publishState();
@@ -256,7 +304,7 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
   private startRace() {
     this.race++;
     this.seed = 1 + Math.floor(Math.random() * 2_000_000_000);
-    this.terrain = buildTerrain(this.seed, LENGTHS[this.settings.length], PHYS.checkpointEvery);
+    this.terrain = buildTerrain(this.seed, LENGTHS[this.settings.length], this.world, PHYS.checkpointEvery);
     this.finishOrder = [];
     this.results = null;
     this.simMs = 0;
@@ -271,7 +319,7 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
       }
       // wer nicht fertig wurde: halbfertige Zeichnung verwenden, sonst das Standard-Kart
       if (!k.spec) {
-        const d = sanitizeDrawing(k.drawing) ?? DEFAULT_DRAWING;
+        const d = sanitizeDrawing(k.drawing, k.budget) ?? DEFAULT_DRAWING;
         k.drawing = d;
         k.spec = buildKartSpec(d);
         this.ctx.emit(FLITZER_EVENTS.kart, { playerId: k.playerId, drawing: d, ready: true } satisfies KartEvent, { to: 'host' });
@@ -280,7 +328,7 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
       k.inRace = true;
       k.slot = slot++;
       k.body = spawnBody(k.spec, this.terrain, START_X);
-      Object.assign(k, { gas: false, back: false, nitro: 'bereit', finished: false, finishMs: null, nextCp: 0, bestX: START_X, stuckMs: 0, lastResetAt: 0 });
+      Object.assign(k, { gas: false, back: false, nitro: 'bereit', nitroLeft: k.spec.rocket ? 2 : 1, finished: false, finishMs: null, nextCp: 0, bestX: START_X, stuckMs: 0, lastResetAt: 0, burns: new Map() });
     }
     this.ensureLoop();
     this.setPhase('countdown', TIMING.countdownMs, () => {
@@ -318,17 +366,32 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
       const b = k.body;
       if (!b || !k.spec) continue;
       const drive = racing && !k.finished;
-      const ev = stepKart(b, k.spec, { gas: drive && k.gas, back: drive && k.back }, t, DT);
+      if (b.frozen) continue;
+      const ev = stepKart(b, k.spec, { gas: drive && k.gas, back: drive && k.back }, t, DT, this.simMs);
       if (!Number.isFinite(b.x) || !Number.isFinite(b.y)) {
         this.respawn(k, k.bestX);
         continue;
       }
       if (ev.landed !== null && ev.landed > 420) this.fx.push({ t: 'land', s: k.slot, v: Math.round(ev.landed) });
+      if (ev.splash !== null && ev.splash > 120) this.fx.push({ t: 'splash', s: k.slot, v: Math.round(ev.splash) });
+      if (ev.pad) this.fx.push({ t: 'pad', s: k.slot });
+      if (ev.geyser) this.fx.push({ t: 'geyser', s: k.slot });
       if (k.nitro === 'aktiv' && b.nitroMs <= 0) {
-        k.nitro = 'weg';
+        k.nitro = k.nitroLeft > 0 ? 'bereit' : 'weg';
         this.ctx.publishState();
       }
       if (!drive) continue;
+      // Lava → vor das Becken zurück (nach dem zweiten Mal dahinter)
+      if (ev.burned) {
+        const pool = poolAt(t, b.x);
+        this.fx.push({ t: 'burn', s: k.slot });
+        if (pool) {
+          const n = (k.burns.get(pool.x1) ?? 0) + 1;
+          k.burns.set(pool.x1, n);
+          this.respawn(k, n >= 2 ? pool.x2 + 160 : pool.x1 - 160, n >= 2);
+        } else this.respawn(k, b.x);
+        continue;
+      }
       // auf dem Kopf → zurück auf die Räder
       if (b.crashMs > PHYS.crashMs) {
         this.fx.push({ t: 'crash', s: k.slot });
@@ -342,7 +405,7 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
       } else if (k.gas || k.back) k.stuckMs += DT * 1000;
       if (k.stuckMs > STUCK_MS) {
         k.stuckMs = 0;
-        this.respawn(k, k.bestX + 300);
+        this.respawn(k, k.bestX + 300, true);
         continue;
       }
       // Kontrollpunkte (nur für Geräusche) und Ziel
@@ -357,14 +420,16 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
     if (this.steps % (PHYS.hz / 2) === 0) this.emitPositions();
   }
 
-  private respawn(k: Kart, x: number) {
+  private respawn(k: Kart, x: number, forward = false) {
     if (!k.spec) return;
-    const sx = safeSpawnX(this.terrain, Math.min(this.terrain.finishX - 200, Math.max(START_X, x)));
+    const want = Math.min(this.terrain.finishX - 200, Math.max(START_X, x));
+    // vorwärts: die erste sichere Stelle ab x suchen
+    const sx = Math.min(this.terrain.finishX - 150, safeSpawnX(this.terrain, want, forward));
     const nitroMs = k.body?.nitroMs ?? 0;
     k.body = spawnBody(k.spec, this.terrain, sx);
     k.body.nitroMs = nitroMs;
     k.bestX = Math.max(k.bestX, sx);
-    k.stuckMs = 0;
+    // stuckMs läuft weiter: wer sich an derselben Stelle immer wieder überschlägt, wird trotzdem abgeschleppt
     this.fx.push({ t: 'respawn', s: k.slot });
   }
 
@@ -375,7 +440,13 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
     k.gas = false;
     k.back = false;
     this.finishOrder.push(k.playerId);
-    this.fx.push({ t: 'finish', s: k.slot, place: this.finishOrder.length });
+    const place = this.finishOrder.length;
+    this.fx.push({ t: 'finish', s: k.slot, place });
+    // aufs Podest bzw. daneben stellen (der Fernseher animiert den Flug dorthin)
+    if (k.body && k.spec) {
+      const pose = podiumPose(this.terrain, place, k.spec);
+      Object.assign(k.body, { x: pose.x, y: pose.y, a: 0, vx: 0, vy: 0, w: 0, nitroMs: 0, crashMs: 0, frozen: true });
+    }
     this.ctx.publishState();
     if (this.finishOrder.length === 1 && this.phase === 'race') this.graceTimer = this.ctx.setTimer(TIMING.finishGraceMs, () => this.endRace());
     this.checkRaceOver();
@@ -399,7 +470,7 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
     this.emitFrame();
     this.setPhase('results', TIMING.resultsMs, () => {
       if (this.race >= this.settings.races) this.finish();
-      else this.startRace();
+      else this.beginBuild();
     });
   }
 
@@ -427,10 +498,12 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
           (x.finished ? KART_FLAG.finished : 0) |
           (b.groundedWheels > 0 ? KART_FLAG.ground : 0) |
           (x.gas && this.phase === 'race' ? KART_FLAG.gas : 0) |
-          (x.back && this.phase === 'race' ? KART_FLAG.back : 0);
+          (x.back && this.phase === 'race' ? KART_FLAG.back : 0) |
+          (b.rotorOn ? KART_FLAG.rotor : 0) |
+          (b.inLiquid ? KART_FLAG.liquid : 0);
         return [x.slot, r1(b.x), r1(b.y), r3(b.a), r3(b.wheelRot[0]), r3(b.wheelRot[1]), flags];
       });
-    const frame: FlitzerFrame = { t: this.ctx.now(), k, fx: this.fx };
+    const frame: FlitzerFrame = { t: this.ctx.now(), st: Math.round(this.simMs), k, fx: this.fx };
     this.fx = [];
     this.ctx.emit(FLITZER_EVENTS.frame, frame, { to: 'host' });
   }
@@ -439,7 +512,7 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
   private emitPositions() {
     if (this.phase !== 'race') return;
     for (const k of this.racers()) {
-      this.ctx.emit('pos', { place: this.placeOf(k.playerId), progress: Math.round(this.progressOf(k) * 1000) / 1000, of: this.racers().length }, { to: 'player', playerId: k.playerId });
+      this.ctx.emit('pos', { place: this.placeOf(k.playerId), progress: Math.round(this.progressOf(k) * 1000) / 1000, of: this.racers().length, rotor: k.spec?.rotor && k.body ? Math.round(k.body.rotorE * 100) / 100 : null }, { to: 'player', playerId: k.playerId });
     }
   }
 }

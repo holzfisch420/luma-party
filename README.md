@@ -232,17 +232,26 @@ Low-Poly-Rennspiel für **1–8 Spieler** im Stil von PolyTrack/Trackmania – e
 ### Hügelflitzer
 Seitenansicht-Rennen für **1–8 Spieler** mit selbst gezeichneten Karts (eigenes Spiel, eigene Physik).
 
-- **Werkstatt:** Auf dem Handy das Kart von der Seite malen (10 Farben, 2 Stiftbreiten, Radierer, Rückgängig),
-  dann zwei Achsen antippen/verschieben und die Radgrösse S/M/L wählen. Der Fernseher zeigt alle Zeichnungen live.
-  Wer bei Ablauf der Zeit nicht fertig ist, fährt die halbe Zeichnung oder ein Standard-Kart.
-- **Rennen:** Alle gleichzeitig über eine zufällige Hügelstrecke mit Baumstämmen, Felsen, Holzschanzen und Schlamm.
-  Handy: grosse Pedale für Gas und Rückwärts, ein einmaliger Nitro und „Aufstellen“. In der Luft kippt Gas nach hinten,
-  Rückwärts nach vorne. Überschläge stellen das Kart nach kurzer Zeit wieder auf.
-- **Physik auf dem Server** (240 Hz, gefederte Räder, Grip-Grenze, Umriss der Zeichnung als Karosserie, Schwerpunkt
-  aus der Zeichnung) – wie das Kart gemalt ist, beeinflusst das Fahrverhalten.
-- **Fernseher:** mitfahrende Kamera mit Zoom, Parallax-Hügel, Minikarte, Staub, Nitro-Flammen, synthetisches
-  Motorbrummen und Effekte für Landung, Crash, Kontrollpunkt und Ziel.
-- Einstellungen: 1–5 Rennen, Streckenlänge kurz/mittel/lang, 30–180 s Zeit zum Malen. Punkte je Platz 10, 8, 6, 5, 4, 3, 2, 1.
+- **Werkstatt (vor jedem Rennen):** Auf dem Handy das Kart von der Seite malen (10 Farben, 2 Stiftbreiten, Radierer,
+  Rückgängig), zwei Achsen antippen/verschieben, Radgrösse S/M/L wählen und dann im **Teile-Shop** einkaufen.
+  Budget pro Rennen: 100 + 15 pro Person, die mehr Punkte hat (Aufholhilfe). Teile:
+  Helikopterrotor (60, in der Luft Gas = schweben/gleiten, Energie lädt am Boden), Rakete (45, zweiter Nitro),
+  Federreifen und schwere Reifen (je 20, pro Achse), Spoiler (25), Schwimmer (30), Spikes (25) und Ballast (15,
+  verschiebt den Schwerpunkt). Teile mit Platz werden aufs Kart getippt und lassen sich verschieben.
+  Ab dem zweiten Rennen öffnet die Werkstatt mit dem bisherigen Kart direkt im Shop. Der Fernseher zeigt alle
+  Zeichnungen live und die nächste Welt.
+- **Acht Welten:** Blumenwiese, Sonnenstrand, Feuervulkan, Wolkenreich, Gletscher, Mondbasis (wenig Schwerkraft),
+  Bonbonland und Baustelle – jede mit eigener Optik, Bodenbelägen und Hindernissen: befahrbare Wolken und Stahlträger,
+  Wasserbecken, Lava mit Bimsstein-Trittsteinen, Eisschollen, Schokoseen, Gruben, Sandkuhlen, Karamell, Boost-Bänder,
+  Sprungpilze/-federn, Geysire, Wind und schwebende Asteroiden. Einstellbar: gemischt oder eine feste Welt.
+- **Rennen:** Handy: grosse Pedale für Gas und Rückwärts, Nitro und „Aufstellen“. In der Luft kippt Gas nach hinten,
+  Rückwärts nach vorne. Überschläge stellen das Kart wieder auf, wer feststeckt, wird ein Stück abgeschleppt.
+- **Physik auf dem Server** (240 Hz, gefederte Räder, Grip je Belag, Auftrieb in Flüssigkeiten, Umriss der Zeichnung
+  als Karosserie, Schwerpunkt aus Zeichnung und Ballast).
+- **Fernseher:** Die Kamera zoomt so, dass immer alle Fahrenden im Bild sind (Karts werden beim Herauszoomen
+  vergrössert). Wer ins Ziel kommt, fliegt mit Salto aufs **Podest** (Plätze 1–3 auf die Stufen, alle anderen
+  rundherum) mit Konfetti; solange noch gefahren wird, zeigt ein Bild-im-Bild das Podest.
+- Einstellungen: 1–6 Rennen, Welt, Streckenlänge kurz/mittel/lang, 30–180 s Zeit zum Malen. Punkte je Platz 10, 8, 6, 5, 4, 3, 2, 1.
 
 ### Hühnerjagd
 Schwerkraft-Flucht für **1–8 Spieler**, nach dem Vorbild des Hühner-Minispiels aus „1 2 3 4 Player Games“ –
@@ -315,6 +324,8 @@ Alle teilen vorher auf dem Handy ein paar Fotos aus der Galerie (mindestens zwei
 
 ### Fotos teilen (für Foto-Spiele)
 Auf dem Handy in der Lobby (bzw. oben, sobald ein Foto-Spiel im Menü offen ist): **Fotos aus der Galerie wählen**. Jedes Bild wird direkt auf dem Handy verkleinert (längste Kante 640 px, JPEG, max. 220 KB – typisch 10–60 KB), dann per Socket hochgeladen. Der Server hält die Fotos nur im Arbeitsspeicher des Raums (max. 30 pro Person, 240 pro Raum) und löscht sie, wenn die Person den Raum verlässt oder der Raum schliesst. Abruf über `/api/photos/<Raum>/<zufällige ID>`.
+
+**Freigabe:** Fotos der Mitspielenden sind erst im Spiel, wenn die Spielleitung (die Person, die das Menü steuert) sie freigegeben hat. Auf ihrem Handy erscheint in der Lobby ein Kartenstapel: nach rechts wischen = behalten, nach links = löschen (oder ✓/✗ tippen). Eigene Fotos der Spielleitung sind sofort frei.
 
 ### Schach
 

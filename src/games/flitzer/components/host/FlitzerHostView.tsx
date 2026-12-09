@@ -6,6 +6,7 @@ import type { HostViewProps } from '../../../game-types';
 import { CANVAS, PHYS } from '../../game-config';
 import { buildKartSpec } from '../../logic/kart';
 import { buildTerrain } from '../../logic/terrain';
+import { WORLDS } from '../../logic/worlds';
 import { FLITZER_EVENTS, KART_FLAG, type FlitzerFrame, type FlitzerPublicState, type KartDrawing, type KartEvent } from '../../types';
 import { drawKartPreview } from '../kart-render';
 import { RaceRenderer, type RenderKart } from './race-renderer';
@@ -59,6 +60,8 @@ function Workshop({ room, pub, drawings }: { room: HostViewProps['room']; pub: F
   const players = room.players;
   const allReady = players.filter((p) => p.isConnected).every((p) => pub.ready.includes(p.id));
   const cols = players.length <= 2 ? 2 : players.length <= 4 ? 2 : players.length <= 6 ? 3 : 4;
+  const world = WORLDS[pub.track.world];
+  const first = pub.race === 0;
   return (
     <div className="absolute inset-0 flex flex-col" style={{ background: 'linear-gradient(#1e293b, #0f172a)' }}>
       {/* Werkbank-Muster */}
@@ -66,11 +69,33 @@ function Workshop({ room, pub, drawings }: { room: HostViewProps['room']; pub: F
       <header className="relative flex items-end justify-between px-[4vw] pt-[3vh]">
         <div>
           <p className="text-[1.6vw] font-black uppercase tracking-[0.3em] text-orange-400">
-            Werkstatt
+            Werkstatt · Rennen {pub.race + 1} von {pub.races}
           </p>
-          <h1 className="text-[4vw] font-black leading-none">Malt eure Karts!</h1>
-          <p className="mt-2 text-[1.5vw] font-bold text-white/70">Auf dem Handy zeichnen, dann zwei Achsen setzen – dort kommen die Räder hin.</p>
+          <h1 className="text-[4vw] font-black leading-none">{first ? 'Malt eure Karts!' : 'Umbauen und Teile kaufen!'}</h1>
+          <p className="mt-2 text-[1.5vw] font-bold text-white/70">
+            {first ? 'Zeichnen, zwei Achsen setzen, dann mit dem Budget Teile kaufen.' : 'Neues Budget – wer hinten liegt, bekommt mehr. Die Zeichnung bleibt.'}
+          </p>
         </div>
+        {/* nächste Welt */}
+        <motion.div
+          key={world.id}
+          initial={{ scale: 0.6, opacity: 0, rotate: -6 }}
+          animate={{ scale: 1, opacity: 1, rotate: -2 }}
+          transition={{ type: 'spring', stiffness: 160, damping: 12 }}
+          className="mx-[2vw] flex max-w-[30vw] items-center gap-[1vw] rounded-[1.5vw] px-[1.4vw] py-[1vh] shadow-2xl"
+          style={{ background: `linear-gradient(135deg, ${world.colors.sky[0]}, ${world.colors.sky[1]} 60%, ${world.colors.top})` }}
+        >
+          <span className="text-[4vw] leading-none">{world.emoji}</span>
+          <div className="min-w-0">
+            <div className="text-[1vw] font-black uppercase tracking-widest text-white/80">Nächste Strecke</div>
+            <div className="text-[2vw] font-black leading-tight" style={{ textShadow: '0 2px 6px rgba(0,0,0,0.4)' }}>
+              {world.name}
+            </div>
+            <div className="text-[1vw] font-bold leading-snug text-white/90" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.5)' }}>
+              {world.blurb}
+            </div>
+          </div>
+        </motion.div>
         <div className="text-right">
           <motion.div key={allReady ? 'go' : secs} initial={{ scale: 1.2 }} animate={{ scale: 1 }} className={`text-[6vw] font-black tabular-nums leading-none ${secs <= 10 ? 'text-orange-400' : ''}`}>
             {allReady ? 'Los!' : secs}
@@ -128,7 +153,7 @@ function Race({ room, pub, drawings }: { room: HostViewProps['room']; pub: Flitz
   const rendererRef = useRef<RaceRenderer | null>(null);
   const humRef = useRef<EngineHum | null>(null);
   const [toasts, setToasts] = useState<{ id: number; text: string; color: string }[]>([]);
-  const terrain = useMemo(() => buildTerrain(pub.track.seed, pub.track.length, PHYS.checkpointEvery), [pub.track.seed, pub.track.length]);
+  const terrain = useMemo(() => buildTerrain(pub.track.seed, pub.track.length, pub.track.world, PHYS.checkpointEvery), [pub.track.seed, pub.track.length, pub.track.world]);
   const countdown = useCountdown(pub.phase === 'countdown' ? pub.phaseEndsAt : null, 100);
 
   const karts: RenderKart[] = useMemo(
@@ -244,6 +269,22 @@ function Race({ room, pub, drawings }: { room: HostViewProps['room']; pub: Flitz
       else if (fx.t === 'finish') {
         flitzerSounds.finish(fx.place);
         toast(`🏁 ${who.name} ist im Ziel – Platz ${fx.place}!`, who.color);
+        // Landung auf dem Podest mit Konfetti
+        if (fx.place <= 3) setTimeout(() => {
+          rendererRef.current?.confetti(fx.place);
+          flitzerSounds.podium();
+        }, 1600);
+      } else if (fx.t === 'splash') {
+        flitzerSounds.splash(fx.v);
+        r.splash(fx.s, fx.v);
+      } else if (fx.t === 'burn') {
+        flitzerSounds.burn();
+        r.burn(fx.s);
+        toast(`🔥 ${who.name} ist in die Lava gefahren!`, who.color);
+      } else if (fx.t === 'pad') flitzerSounds.pad();
+      else if (fx.t === 'geyser') {
+        flitzerSounds.geyser();
+        toast(`💨 ${who.name} fliegt mit dem Geysir!`, who.color);
       }
     }
   });
@@ -345,7 +386,7 @@ function Results({ room, pub, drawings }: { room: HostViewProps['room']; pub: Fl
           ))}
         </div>
       </div>
-      <p className="mt-[2vh] text-center text-[1.3vw] font-bold text-white/60">{last ? 'Gleich geht’s zurück zum Titelbildschirm …' : 'Gleich geht’s weiter – neue Strecke, gleiche Karts!'}</p>
+      <p className="mt-[2vh] text-center text-[1.3vw] font-bold text-white/60">{last ? 'Gleich geht’s zurück zum Titelbildschirm …' : 'Gleich geht’s zurück in die Werkstatt – neues Budget, neue Welt!'}</p>
     </motion.div>
   );
 }
