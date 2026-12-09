@@ -86,7 +86,7 @@ export const TIMING = { countdownMs: 3500, resultsMs: 9000, finishGraceMs: 25000
 // ------------------------------------------------------------------ Teile
 
 export type TireKind = 'normal' | 'spring' | 'heavy';
-export type PartKind = 'rotor' | 'rocket' | 'spoiler' | 'float' | 'ballast' | 'spikes' | 'tire-spring' | 'tire-heavy';
+export type PartKind = 'rotor' | 'rocket' | 'spoiler' | 'float' | 'ballast' | 'spikes' | 'tire-spring' | 'tire-heavy' | 'turbo' | 'pogo' | 'chute' | 'rollbar' | 'shield';
 /** body = auf das Kart setzen, axle = auf eine Achse, none = wirkt einfach */
 export type PartPlace = 'body' | 'axle' | 'none';
 
@@ -108,6 +108,11 @@ export const PARTS: PartInfo[] = [
   { kind: 'float', name: 'Schwimmer', emoji: '🛟', price: 30, place: 'body', text: 'Schwimmt auf Wasser und Schoko und paddelt schneller.' },
   { kind: 'spikes', name: 'Spikes', emoji: '📌', price: 25, place: 'none', text: 'Grip auf Eis, Schnee, Sand und Schlamm.' },
   { kind: 'ballast', name: 'Ballast', emoji: '🧱', price: 15, place: 'body', text: 'Verschiebt den Schwerpunkt dorthin, wo du ihn hinsetzt.' },
+  { kind: 'turbo', name: 'Turbolader', emoji: '⚡', price: 40, place: 'body', text: 'Mehr Kraft und höheres Tempo am Boden.' },
+  { kind: 'pogo', name: 'Sprungfeder', emoji: '🦘', price: 35, place: 'body', text: 'Neuer HÜPF-Knopf! Vorne gesetzt hebt sie die Nase, hinten das Heck.' },
+  { kind: 'chute', name: 'Fallschirm', emoji: '🪂', price: 25, place: 'body', text: 'Geht bei tiefen Stürzen auf: sanft und gerade landen.' },
+  { kind: 'rollbar', name: 'Überrollbügel', emoji: '🔄', price: 20, place: 'body', text: 'Dreht dich nach einem Überschlag von selbst zurück.' },
+  { kind: 'shield', name: 'Hitzeschild', emoji: '🛡️', price: 30, place: 'body', text: 'Fährt durch Lava, ohne zu verbrennen – ideal für den Vulkan.' },
 ];
 export const PART_INFO = Object.fromEntries(PARTS.map((p) => [p.kind, p])) as Record<PartKind, PartInfo>;
 

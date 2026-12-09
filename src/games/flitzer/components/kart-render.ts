@@ -201,7 +201,129 @@ export function drawPart(ctx: CanvasRenderingContext2D, p: PlacedPart) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('10t', 0, S * 0.05);
+  } else if (p.k === 'turbo') {
+    // Turbolader-Schnecke mit Auspuff nach hinten
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(0, 0, S * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#475569';
+    ctx.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const a = i * 0.45;
+      const r = S * 0.08 + i * S * 0.014;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#0f172a';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-S * 1.15, S * 0.12, S * 0.7, S * 0.26);
+    ctx.strokeRect(-S * 1.15, S * 0.12, S * 0.7, S * 0.26);
+    ctx.fillStyle = '#facc15';
+    ctx.font = `900 ${Math.round(S * 0.55)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⚡', 0, -S * 0.75);
+  } else if (p.k === 'pogo') {
+    // Sprungfeder nach unten mit Fussplatte
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -S * 0.3);
+    for (let i = 0; i < 6; i++) ctx.lineTo(i % 2 ? S * 0.32 : -S * 0.32, -S * 0.15 + i * S * 0.17);
+    ctx.lineTo(0, S * 0.9);
+    ctx.stroke();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 3;
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(-S * 0.5, S * 0.85, S, S * 0.22);
+    ctx.strokeRect(-S * 0.5, S * 0.85, S, S * 0.22);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-S * 0.4, -S * 0.45, S * 0.8, S * 0.2);
+  } else if (p.k === 'chute') {
+    // gepackter Fallschirm-Rucksack
+    ctx.fillStyle = '#a855f7';
+    ctx.beginPath();
+    ctx.roundRect(-S * 0.55, -S * 0.5, S * 1.1, S, S * 0.25);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-S * 0.55, 0);
+    ctx.lineTo(S * 0.55, 0);
+    ctx.moveTo(0, -S * 0.5);
+    ctx.lineTo(0, S * 0.5);
+    ctx.stroke();
+  } else if (p.k === 'rollbar') {
+    // Bügel aus Rohr
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(-S * 0.8, S * 0.5);
+    ctx.lineTo(-S * 0.55, -S * 0.55);
+    ctx.quadraticCurveTo(0, -S * 0.95, S * 0.55, -S * 0.55);
+    ctx.lineTo(S * 0.8, S * 0.5);
+    ctx.stroke();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  } else if (p.k === 'shield') {
+    // Hitzeschild: silberne Platte mit Flammen-Symbol
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.moveTo(-S * 0.7, -S * 0.55);
+    ctx.lineTo(S * 0.7, -S * 0.55);
+    ctx.lineTo(S * 0.6, S * 0.2);
+    ctx.quadraticCurveTo(0, S * 0.85, -S * 0.6, S * 0.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(0, -S * 0.4);
+    ctx.quadraticCurveTo(S * 0.35, -S * 0.05, S * 0.12, S * 0.3);
+    ctx.quadraticCurveTo(0, S * 0.05, -S * 0.12, S * 0.3);
+    ctx.quadraticCurveTo(-S * 0.35, -S * 0.05, 0, -S * 0.4);
+    ctx.fill();
   }
+  ctx.restore();
+}
+
+/** offener Fallschirm über (x, y) in Bildschirm-Pixeln */
+export function drawChute(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, sway: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(sway);
+  const w = size;
+  const top = -size * 1.15;
+  ctx.strokeStyle = 'rgba(15,23,42,0.6)';
+  ctx.lineWidth = Math.max(1, size / 50);
+  ctx.beginPath();
+  for (const f of [-1, -0.35, 0.35, 1]) {
+    ctx.moveTo(0, 0);
+    ctx.lineTo(f * w, top + size * 0.12);
+  }
+  ctx.stroke();
+  const cols = ['#a855f7', '#fde047', '#a855f7', '#fde047'];
+  for (let i = 0; i < 4; i++) {
+    const a0 = Math.PI + (i * Math.PI) / 4;
+    const a1 = a0 + Math.PI / 4;
+    ctx.fillStyle = cols[i]!;
+    ctx.beginPath();
+    ctx.moveTo(0, top + size * 0.12);
+    ctx.ellipse(0, top + size * 0.12, w, size * 0.55, 0, a0, a1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = Math.max(1.5, size / 30);
+  ctx.beginPath();
+  ctx.ellipse(0, top + size * 0.12, w, size * 0.55, 0, Math.PI, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 

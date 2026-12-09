@@ -306,12 +306,14 @@ export function buildTerrain(seed: number, length: number, world: WorldId = 'wie
       obstacles.push({ kind, x: (x1 + x2) / 2, w: width, h: depth });
       if (kind === 'lava' || kind === 'floes') {
         // Trittsteine bzw. Eisschollen quer über das Becken
-        const pieces = 3;
-        const gap = kind === 'lava' ? 32 : 40;
+        // jedes zweite Lavabecken: nur zwei Steine mit grosser Lücke – Anlauf nehmen oder Hitzeschild
+        const wide = kind === 'lava' && r() < 0.5;
+        const pieces = wide ? 2 : 3;
+        const gap = wide ? 230 : kind === 'lava' ? 32 : 40;
         const len = (width + 40 - gap * (pieces - 1)) / pieces;
         for (let k = 0; k < pieces; k++) {
           const a = x1 - 20 + k * (len + gap);
-          const y = rim - 3 + (k === 1 ? 4 : 0);
+          const y = rim - 3 + (k === 1 && !wide ? 4 : 0);
           platforms.push({
             kind: kind === 'lava' ? 'pumice' : 'floe',
             mat: kind === 'lava' ? 'normal' : 'ice',

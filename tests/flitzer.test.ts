@@ -4,7 +4,7 @@ import { FlitzerEngine } from '../src/games/flitzer/game-engine';
 import { buildKartSpec, DEFAULT_DRAWING, partsCost, sanitizeDrawing } from '../src/games/flitzer/logic/kart';
 import { podiumSpot, PODIUM_STEPS } from '../src/games/flitzer/logic/podium';
 import { WORLD_IDS } from '../src/games/flitzer/logic/worlds';
-import { spawnBody, stepKart } from '../src/games/flitzer/logic/physics';
+import { pogoJump, spawnBody, stepKart } from '../src/games/flitzer/logic/physics';
 import { buildTerrain, groundY, poolAt, safeSpawnX, START_X, surfaceAt } from '../src/games/flitzer/logic/terrain';
 import type { GameContext, GamePlayer } from '../src/server/game-engine/types';
 
@@ -129,6 +129,90 @@ describe('Hügelflitzer – Physik', () => {
     for (let i = 0; i < PHYS.hz * 3; i++) stepKart(b, spec, { gas: false, back: true }, t, 1 / PHYS.hz);
     expect(b.x).toBeLessThan(x + 400);
     expect(b.vx).toBeLessThan(0);
+  });
+});
+
+const withParts = (parts: { k: string; x: number; y: number }[]) => buildKartSpec({ ...DEFAULT_DRAWING, parts: parts as any });
+const run = (b: any, spec: any, t: any, secs: number, gas = true) => {
+  let burned = false;
+  for (let i = 0; i < PHYS.hz * secs; i++) if (stepKart(b, spec, { gas, back: false }, t, 1 / PHYS.hz, i).burned) burned = true;
+  return burned;
+};
+
+describe('Hügelflitzer – neue Teile', () => {
+  it('Turbolader: schneller auf gerader Strecke', () => {
+    const t = buildTerrain(5, 12000);
+    const plain = buildKartSpec(DEFAULT_DRAWING);
+    const turbo = withParts([{ k: 'turbo', x: 150, y: 110 }]);
+    const a = spawnBody(plain, t, START_X);
+    const b = spawnBody(turbo, t, START_X);
+    run(a, plain, t, 1.2);
+    run(b, turbo, t, 1.2);
+    expect(b.x).toBeGreaterThan(a.x + 40);
+  });
+
+  it('Sprungfeder: nur am Boden, mit Abklingzeit; vorne gesetzt hebt sie die Nase', () => {
+    const t = buildTerrain(5, 12000);
+    const front = withParts([{ k: 'pogo', x: 320, y: 160 }]);
+    const b = spawnBody(front, t, START_X);
+    run(b, front, t, 1, false);
+    expect(pogoJump(b, front, t)).toBe(true);
+    expect(b.vy).toBeGreaterThan(500);
+    expect(b.w).toBeGreaterThan(0); // Nase hoch
+    expect(pogoJump(b, front, t)).toBe(false); // Abklingzeit
+    const back = withParts([{ k: 'pogo', x: 80, y: 160 }]);
+    const c = spawnBody(back, t, START_X);
+    run(c, back, t, 1, false);
+    pogoJump(c, back, t);
+    expect(c.w).toBeLessThan(0);
+    const none = buildKartSpec(DEFAULT_DRAWING);
+    expect(pogoJump(spawnBody(none, t, START_X), none, t)).toBe(false);
+  });
+
+  it('Fallschirm: bremst einen tiefen Fall', () => {
+    const t = buildTerrain(5, 12000);
+    const plain = buildKartSpec(DEFAULT_DRAWING);
+    const chute = withParts([{ k: 'chute', x: 200, y: 80 }]);
+    const a = spawnBody(plain, t, START_X);
+    const b = spawnBody(chute, t, START_X);
+    a.y += 1500;
+    b.y += 1500;
+    run(a, plain, t, 0.9, false);
+    run(b, chute, t, 0.9, false);
+    expect(b.chuteOn).toBe(true);
+    expect(b.vy).toBeGreaterThan(-400);
+    expect(a.vy).toBeLessThan(-800);
+  });
+
+  it('Überrollbügel: kommt vom Dach zurück auf die Räder', () => {
+    const t = buildTerrain(5, 12000);
+    for (const [parts, ok] of [[[{ k: 'rollbar', x: 200, y: 70 }], true], [[], false]] as const) {
+      const spec = withParts(parts as any);
+      const b = spawnBody(spec, t, START_X);
+      b.a = Math.PI * 0.97;
+      b.y += 60;
+      run(b, spec, t, 2.5, false);
+      expect(Math.cos(b.a) > 0.7).toBe(ok);
+    }
+  });
+
+  it('Hitzeschild: Lava verbrennt nicht', () => {
+    let found: { t: ReturnType<typeof buildTerrain>; pool: any } | null = null;
+    for (let seed = 1; seed < 60 && !found; seed++) {
+      const t = buildTerrain(seed, 16000, 'vulkan');
+      const pool = t.pools.find((p) => p.kind === 'lava');
+      if (pool) found = { t, pool };
+    }
+    expect(found).not.toBeNull();
+    const { t, pool } = found!;
+    const mid = (pool.x1 + pool.x2) / 2;
+    for (const [parts, burns] of [[[{ k: 'shield', x: 200, y: 140 }], false], [[], true]] as const) {
+      const spec = withParts(parts as any);
+      const b = spawnBody(spec, t, mid);
+      // auf dem Grund des Beckens, unter den Bimssteinen
+      b.y = groundY(t, mid) + 30;
+      expect(run(b, spec, t, 1.5, false)).toBe(burns);
+    }
   });
 });
 

@@ -19,6 +19,12 @@ export interface KartSpec {
   spoiler: boolean;
   float: boolean;
   spikes: boolean;
+  turbo: boolean;
+  /** Sprungfeder: Position lokal (Hebel für das Drehmoment) */
+  pogo: [number, number] | null;
+  chute: boolean;
+  rollbar: boolean;
+  shield: boolean;
 }
 
 const SCALE = KART_WORLD_WIDTH / CANVAS.w;
@@ -47,7 +53,7 @@ export function partsCost(d: Pick<KartDrawing, 'tires' | 'parts'>): number {
   return c;
 }
 
-const BODY_PARTS: PartKind[] = ['rotor', 'rocket', 'spoiler', 'float', 'ballast', 'spikes'];
+const BODY_PARTS: PartKind[] = ['rotor', 'rocket', 'spoiler', 'float', 'ballast', 'spikes', 'turbo', 'pogo', 'chute', 'rollbar', 'shield'];
 
 const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : null);
 
@@ -174,6 +180,7 @@ export function buildKartSpec(d: KartDrawing): KartSpec {
   let inertia = Math.max(900, spread * 1.0 + wheels.reduce((a, w) => a + (w.x * w.x + w.y * w.y) * (w.tire === 'heavy' ? 0.45 : 0.2), 0));
   if (ballast) inertia *= 1.25;
   const rotor = has('rotor');
+  const pogo = has('pogo');
   return {
     scale: SCALE,
     comPx,
@@ -185,5 +192,10 @@ export function buildKartSpec(d: KartDrawing): KartSpec {
     spoiler: !!has('spoiler'),
     float: !!has('float'),
     spikes: !!has('spikes'),
+    turbo: !!has('turbo'),
+    pogo: pogo ? toLocal(pogo.x, pogo.y) : null,
+    chute: !!has('chute'),
+    rollbar: !!has('rollbar'),
+    shield: !!has('shield'),
   };
 }

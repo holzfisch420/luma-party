@@ -22,7 +22,7 @@ export const flitzerModule: ClientGameModule<FlitzerPublicState, FlitzerPrivateS
   SettingsPanel: FlitzerSettingsPanel,
   rules: [
     'Werkstatt: Zeichne auf dem Handy dein Kart von der Seite (Nase nach rechts) und setze zwei Achsen – dort kommen die Räder hin. Kleine, mittlere oder grosse Räder wählen.',
-    'Teile-Shop: Vor jedem Rennen gibt es ein Budget (wer hinten liegt, bekommt mehr). Kaufe Helikopterrotor, Rakete, Federreifen, schwere Reifen, Spoiler, Schwimmer, Spikes oder Ballast und setze sie aufs Kart.',
+    'Teile-Shop: Vor jedem Rennen gibt es ein Budget (wer hinten liegt, bekommt mehr). Kaufe Helikopterrotor, Rakete, Feder- oder schwere Reifen, Spoiler, Schwimmer, Spikes, Ballast, Turbolader, Sprungfeder (HÜPF-Knopf), Fallschirm, Überrollbügel oder Hitzeschild und setze sie aufs Kart.',
     'Rennen: Gas, Rückwärts und Nitro (mit Rakete zweimal). In der Luft kippt Gas das Kart nach hinten, Rückwärts nach vorne. Überschlagen? Tippe „Aufstellen“.',
     'Acht Welten – Wiese, Strand, Vulkan, Wolken, Gletscher, Mond, Bonbonland und Baustelle – mit Wolken zum Drüberfahren, Wasserbecken, Lava, Geysiren, Wind und mehr.',
     'Die ersten drei fahren aufs Podest. Punkte je Platz: 10, 8, 6, 5, 4, 3, 2, 1.',

@@ -236,13 +236,15 @@ Seitenansicht-Rennen für **1–8 Spieler** mit selbst gezeichneten Karts (eigen
   Rückgängig), zwei Achsen antippen/verschieben, Radgrösse S/M/L wählen und dann im **Teile-Shop** einkaufen.
   Budget pro Rennen: 100 + 15 pro Person, die mehr Punkte hat (Aufholhilfe). Teile:
   Helikopterrotor (60, in der Luft Gas = schweben/gleiten, Energie lädt am Boden), Rakete (45, zweiter Nitro),
-  Federreifen und schwere Reifen (je 20, pro Achse), Spoiler (25), Schwimmer (30), Spikes (25) und Ballast (15,
-  verschiebt den Schwerpunkt). Teile mit Platz werden aufs Kart getippt und lassen sich verschieben.
+  Federreifen und schwere Reifen (je 20, pro Achse), Spoiler (25), Schwimmer (30), Spikes (25), Ballast (15,
+  verschiebt den Schwerpunkt), Turbolader (40, mehr Kraft und Tempo am Boden), Sprungfeder (35, eigener HÜPF-Knopf –
+  vorne gesetzt hebt sie die Nase, hinten das Heck), Fallschirm (25, öffnet bei tiefen Stürzen), Überrollbügel (20,
+  dreht das Kart nach Überschlägen zurück) und Hitzeschild (30, auf Lava surfen statt verbrennen). Teile mit Platz werden aufs Kart getippt und lassen sich verschieben.
   Ab dem zweiten Rennen öffnet die Werkstatt mit dem bisherigen Kart direkt im Shop. Der Fernseher zeigt alle
   Zeichnungen live und die nächste Welt.
 - **Acht Welten:** Blumenwiese, Sonnenstrand, Feuervulkan, Wolkenreich, Gletscher, Mondbasis (wenig Schwerkraft),
   Bonbonland und Baustelle – jede mit eigener Optik, Bodenbelägen und Hindernissen: befahrbare Wolken und Stahlträger,
-  Wasserbecken, Lava mit Bimsstein-Trittsteinen, Eisschollen, Schokoseen, Gruben, Sandkuhlen, Karamell, Boost-Bänder,
+  Wasserbecken, Lava mit Bimsstein-Trittsteinen (teils mit grosser Lücke), Eisschollen, Schokoseen, Gruben, Sandkuhlen, Karamell, Boost-Bänder,
   Sprungpilze/-federn, Geysire, Wind und schwebende Asteroiden. Einstellbar: gemischt oder eine feste Welt.
 - **Rennen:** Handy: grosse Pedale für Gas und Rückwärts, Nitro und „Aufstellen“. In der Luft kippt Gas nach hinten,
   Rückwärts nach vorne. Überschläge stellen das Kart wieder auf, wer feststeckt, wird ein Stück abgeschleppt.

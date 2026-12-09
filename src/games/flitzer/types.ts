@@ -73,7 +73,7 @@ export interface FlitzerPrivateState {
 
 /** Frame an den Fernseher: je Kart [Slot, x, y, Winkel, Rad1-Drehung, Rad2-Drehung, Flags] */
 export type KartFrame = [number, number, number, number, number, number, number];
-export const KART_FLAG = { nitro: 1, crashed: 2, finished: 4, ground: 8, gas: 16, back: 32, rotor: 64, liquid: 128 } as const;
+export const KART_FLAG = { nitro: 1, crashed: 2, finished: 4, ground: 8, gas: 16, back: 32, rotor: 64, liquid: 128, chute: 256 } as const;
 
 export type FlitzerFx =
   | { t: 'nitro'; s: number }
@@ -85,7 +85,8 @@ export type FlitzerFx =
   | { t: 'splash'; s: number; v: number }
   | { t: 'burn'; s: number }
   | { t: 'pad'; s: number }
-  | { t: 'geyser'; s: number };
+  | { t: 'geyser'; s: number }
+  | { t: 'jump'; s: number };
 
 export interface FlitzerFrame {
   t: number;

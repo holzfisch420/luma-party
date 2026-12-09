@@ -467,6 +467,21 @@ function Pedals({ me, pub, priv, sendAction }: { me: PlayerViewProps['me']; pub:
   useGameEvent<{ place: number; progress: number; of: number; rotor?: number | null }>('pos', setPos);
   const nitroLeft = priv?.nitroLeft ?? (nitro === 'weg' ? 0 : 1);
   const parts = priv?.drawing?.parts ?? [];
+  const hasPogo = parts.some((p) => p.k === 'pogo');
+  const [pogoAt, setPogoAt] = useState(0);
+  const [, tick] = useState(0);
+  const pogoReady = Date.now() - pogoAt > 2500;
+  useEffect(() => {
+    if (pogoReady) return;
+    const id = setTimeout(() => tick((n) => n + 1), 2600 - (Date.now() - pogoAt));
+    return () => clearTimeout(id);
+  }, [pogoAt, pogoReady]);
+  const fireJump = () => {
+    if (!pogoReady || countdown || finished) return;
+    haptics.play('heavy');
+    setPogoAt(Date.now());
+    sendAction('jump');
+  };
 
   const send = useCallback(() => sendAction('input', { g: input.current.g, b: input.current.b }), [sendAction]);
   // Lebenszeichen, falls ein Paket verloren geht
@@ -554,16 +569,29 @@ function Pedals({ me, pub, priv, sendAction }: { me: PlayerViewProps['me']; pub:
           )}
         </div>
       )}
+      <div className="mx-2 mt-2 flex gap-2">
       <motion.button
         animate={{ scale: nitro === 'aktiv' ? [1, 1.04, 1] : 1, opacity: nitro === 'weg' ? 0.4 : 1 }}
         transition={nitro === 'aktiv' ? { repeat: Infinity, duration: 0.3 } : undefined}
         onPointerDown={fireNitro}
         disabled={nitro !== 'bereit'}
-        className="mx-2 mt-2 rounded-3xl border-4 border-white/80 py-4 text-2xl font-black shadow-xl"
+        className={`flex-1 rounded-3xl border-4 border-white/80 py-4 font-black shadow-xl ${hasPogo ? 'text-xl' : 'text-2xl'}`}
         style={{ background: nitro === 'bereit' ? 'linear-gradient(90deg, #fde047, #f97316 50%, #dc2626)' : nitro === 'aktiv' ? 'linear-gradient(90deg, #fff7ed, #fb923c)' : '#475569', color: nitro === 'aktiv' ? '#7c2d12' : '#fff' }}
       >
         {nitro === 'bereit' ? `🔥 NITRO (${nitroLeft === 1 ? 'einmal' : `${nitroLeft}×`})` : nitro === 'aktiv' ? '🔥 BOOST! 🔥' : 'Nitro verbraucht'}
       </motion.button>
+      {hasPogo && (
+        <motion.button
+          onPointerDown={fireJump}
+          disabled={!pogoReady}
+          animate={{ opacity: pogoReady ? 1 : 0.45 }}
+          whileTap={{ scale: 0.92, y: 6 }}
+          className="w-[38%] rounded-3xl border-4 border-white/80 bg-gradient-to-b from-lime-300 to-green-600 py-4 text-xl font-black shadow-xl"
+        >
+          🦘 HÜPF!
+        </motion.button>
+      )}
+      </div>
       <div className="relative flex min-h-0 flex-1 gap-2 p-2">
         {pedal('b', '◀ ZURÜCK', 'linear-gradient(#64748b, #334155)', 'flex-1')}
         {pedal('g', 'GAS ▶', 'linear-gradient(#22c55e, #15803d)', 'flex-[1.4]')}

@@ -282,6 +282,10 @@ function Race({ room, pub, drawings }: { room: HostViewProps['room']; pub: Flitz
         r.burn(fx.s);
         toast(`🔥 ${who.name} ist in die Lava gefahren!`, who.color);
       } else if (fx.t === 'pad') flitzerSounds.pad();
+      else if (fx.t === 'jump') {
+        flitzerSounds.pad();
+        r.puff(fx.s, 12, 'rgba(255,255,255,0.75)');
+      }
       else if (fx.t === 'geyser') {
         flitzerSounds.geyser();
         toast(`💨 ${who.name} fliegt mit dem Geysir!`, who.color);

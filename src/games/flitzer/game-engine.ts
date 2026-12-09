@@ -10,7 +10,7 @@ import type { GameContext, GameEngine, GamePlayer, ServerGameModule, TimerHandle
 import type { PlayerId } from '../../shared/types/room';
 import { BUDGET, DEFAULT_FLITZER_SETTINGS, flitzerMeta, LENGTHS, parseFlitzerSettings, PHYS, PLACE_POINTS, TIMING, type FlitzerSettings } from './game-config';
 import { buildKartSpec, DEFAULT_DRAWING, sanitizeDrawing, type KartSpec } from './logic/kart';
-import { spawnBody, stepKart, type KartBody } from './logic/physics';
+import { pogoJump, spawnBody, stepKart, type KartBody } from './logic/physics';
 import { podiumPose } from './logic/podium';
 import { buildTerrain, poolAt, safeSpawnX, START_X, type Terrain } from './logic/terrain';
 import { WORLD_IDS, type WorldId } from './logic/worlds';
@@ -244,6 +244,10 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
       k.body.nitroMs = PHYS.nitroMs;
       this.fx.push({ t: 'nitro', s: k.slot });
       this.ctx.publishState();
+      return;
+    }
+    if (type === 'jump' && this.phase === 'race' && k.inRace && !k.finished && k.body && k.spec) {
+      if (pogoJump(k.body, k.spec, this.terrain)) this.fx.push({ t: 'jump', s: k.slot });
       return;
     }
     if (type === 'reset' && this.phase === 'race' && k.inRace && !k.finished && k.body && now - k.lastResetAt > 3000) {
@@ -500,7 +504,8 @@ export class FlitzerEngine implements GameEngine<FlitzerPublicState, FlitzerPriv
           (x.gas && this.phase === 'race' ? KART_FLAG.gas : 0) |
           (x.back && this.phase === 'race' ? KART_FLAG.back : 0) |
           (b.rotorOn ? KART_FLAG.rotor : 0) |
-          (b.inLiquid ? KART_FLAG.liquid : 0);
+          (b.inLiquid ? KART_FLAG.liquid : 0) |
+          (b.chuteOn ? KART_FLAG.chute : 0);
         return [x.slot, r1(b.x), r1(b.y), r3(b.a), r3(b.wheelRot[0]), r3(b.wheelRot[1]), flags];
       });
     const frame: FlitzerFrame = { t: this.ctx.now(), st: Math.round(this.simMs), k, fx: this.fx };

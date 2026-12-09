@@ -8,7 +8,7 @@ import type { KartSpec } from '../../logic/kart';
 import { PODIUM_STEPS } from '../../logic/podium';
 import { geyserWarning, groundMat, groundY, mechStrength, platformTop, rng, START_X, type Platform, type Pool, type Terrain } from '../../logic/terrain';
 import { WORLDS, type Material, type World } from '../../logic/worlds';
-import { BODY_SCALE, bodyImage, drawRotor, drawWheel, ROTOR_MAST } from '../kart-render';
+import { BODY_SCALE, bodyImage, drawChute, drawRotor, drawWheel, ROTOR_MAST } from '../kart-render';
 
 export interface RenderKart {
   slot: number;
@@ -1160,6 +1160,12 @@ export class RaceRenderer {
       ctx.rotate(-p.a);
       drawRotor(ctx, 0, 0, 34 * z, (now / 1000) * speed);
       ctx.restore();
+    }
+
+    if (p.flags & KART_FLAG.chute) {
+      const top = Math.max(...s.hull.map((h) => h[1]));
+      const [cx, cy] = toScreen(0, top + 10);
+      drawChute(ctx, cx, cy, 70 * z, Math.sin(now / 400) * 0.12);
     }
 
     if (!main) return;
