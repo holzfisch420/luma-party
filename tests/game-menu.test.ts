@@ -33,7 +33,7 @@ describe('Spielmenü – Knöpfe und Seiten', () => {
   });
 
   it('alle Spiele haben Titelbildschirm, Start-Knopf und nur erreichbare Seiten', () => {
-    expect(listLauncherGames()).toHaveLength(18);
+    expect(listLauncherGames()).toHaveLength(19);
     for (const id of listLauncherGames().map((g) => g.id)) {
       const mod = getClientGame(id)!;
       expect(mod.TitleScreen, id).toBeTruthy();

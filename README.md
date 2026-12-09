@@ -320,6 +320,27 @@ mit eigenen Grafiken, eigenem Namen und eigenen Arenen.
 - Technik: Server-Simulation mit 60 Hz, Positionsdaten mit 20 Hz an den Fernseher (dort auf 60 fps interpoliert),
   Handys senden nur den Knopfzustand.
 
+### Wurfgewitter
+Rundenbasiertes Wurf-Duell in der Seitenansicht für **2–8 Spieler** – eigene Figuren, eigene Waffen, zerstörbares Gelände.
+
+- **Charakterauswahl vor dem Start:** Alle wählen auf dem Handy einen von **14 Kämpfern** (gleiche Wahl erlaubt) und
+  tippen „Bereit“. Wer nicht wählt, bekommt nach Ablauf der Zeit jemanden zugelost.
+- **Steuerung:** Joystick auf dem Handy – Richtung = Wurfrichtung, Abstand zur Mitte = Stärke. **Loslassen wirft**,
+  zurück in die Mitte bricht ab. Der Fernseher zeigt den Anfang der Flugbahn als Punkte (Zielhilfe kurz/lang/aus).
+- **Kämpfer & Waffen:** Pia Pfeilspitz (Pfeil), Opa Bumm (Bombe), Kaktus-Kurt (Dreifach-Stacheln), Oma Krawumm
+  (springende Granate), Bumerang-Bea (Bumerang kommt zurück), Amboss-Anton (Amboss), Maulwurf Moe (Bohrer gräbt
+  sich ein und explodiert), Konfetti-Coco (Streubombe), Nori Nachtschatten (Wurfstern, teleportiert), Graf Zahnlos
+  (Fledermaus, heilt), Funker Fritz (Leuchtfackel ruft Luftschlag), Rakete Rita (Rakete), Gummi-Gustav (Flummi),
+  Frost-Frieda (Eiszapfen friert ein – nächster Zug fällt aus).
+- **Zerstörbares Gelände:** Explosive Waffen sprengen Krater; wer keinen Boden mehr hat, fällt (Fallschaden), ins
+  Wasser/in die Lava = raus. Kopftreffer machen mehr Schaden.
+- **Karten:** 4 Formen (Hügelland, Inselkette, Die Schlucht, Schwebende Inseln) × 4 Themen (Wiese, Wüste, Schnee, Vulkan).
+- **Wasser steigt:** Nach einigen Zügen steigt das Wasser bei jedem Zug – keine endlosen Runden.
+- **Punkte:** Rundensieg +3, jeder Abschuss +1. Einstellbar: Runden, Zeit zum Zielen, Lebenspunkte, Zielhilfe, Wasser steigt.
+- Technik: Der Server simuliert den ganzen Wurf auf einmal (Physik mit 120 Hz) und schickt eine Aufzeichnung;
+  der Fernseher spielt sie synchron ab und baut das Gelände aus Startwert + Kratern nach. Zielen geht nur an den Fernseher.
+- Musik: selbst synthetisiertes Western-Duell, `node scripts/wurf-audio.mjs`.
+
 ### Couch-Match (Film- & Serien-Tinder)
 
 Gemeinsam entscheiden, was ihr schaut (1–12 Spieler).
@@ -392,7 +413,7 @@ In allen Spielen: Wer gerade nicht mitspielt, rausgeflogen oder schon fertig ist
 
 ## Musik & Geräusche
 
-- Jedes Spiel und das Menü haben eigene Hintergrundmusik (FreePD / Kevin MacLeod, gemeinfrei/CC0; Larpmaxxer mit selbst synthetisiertem Mittelalter-Phonk), die beim Wechsel weich überblendet. Vollmond wechselt zwischen Nacht- und Tagmusik; während der Erzähler spricht, wird die Musik leiser.
+- Jedes Spiel und das Menü haben eigene Hintergrundmusik (FreePD / Kevin MacLeod, gemeinfrei/CC0; Larpmaxxer mit selbst synthetisiertem Mittelalter-Phonk, Wurfgewitter mit selbst synthetisiertem Western-Duell), die beim Wechsel weich überblendet. Vollmond wechselt zwischen Nacht- und Tagmusik; während der Erzähler spricht, wird die Musik leiser.
 - Geräusche sind echte Aufnahmen (Kenney und „adbertiser-sfx“, CC0): Menü-Klicks, Fenster auf/zu, Beitreten, Start-Jingle, Fanfare bei der Rangliste und passende Effekte in jedem Spiel.
 - Lautstärke für Musik und Geräusche sowie „Ton aus“ im Einstellungsmenü (Zahnrad) – gilt pro Gerät.
 - Dateien liegen in `public/audio/` (Quellen und Lizenzen: `public/audio/CREDITS.md`), Code in `src/app/audio/` (`useMusic`, `playSfx`).

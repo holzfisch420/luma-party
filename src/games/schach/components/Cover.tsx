@@ -7,7 +7,7 @@ export function SchachCover({ focused }: CoverProps) {
     <div className="relative size-full overflow-hidden bg-[#302e2b]">
       <div className="absolute inset-[-10%] grid rotate-[-8deg] grid-cols-5 grid-rows-5">
         {Array.from({ length: 25 }).map((_, i) => (
-          <div key={i} style={{ background: (Math.floor(i / 5) + i) % 2 ? '#769656' : '#eeeed2' }} />
+          <div key={i} style={{ background: (Math.floor(i / 5) + (i % 5)) % 2 ? '#769656' : '#eeeed2' }} />
         ))}
       </div>
       <div className={`absolute bottom-[10%] left-[12%] w-[42%] transition-transform duration-500 ${focused ? '-translate-y-[6%] -rotate-6' : ''}`}>
