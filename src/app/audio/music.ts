@@ -20,7 +20,9 @@ export type TrackId =
   | 'racer'
   | 'huhn'
   | 'panzer'
-  | 'theater';
+  | 'theater'
+  | 'larp'
+  | 'larp-finale';
 
 interface Deck {
   el: HTMLAudioElement;

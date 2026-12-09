@@ -149,6 +149,26 @@ und eigenem Look (Notizzettel auf einer Pinnwand, Handschrift).
   (eine Zeile pro Satz, BLUBB oder ___ markiert die Lücke, bis 600 Sätze). Sie werden privat gespeichert –
   mit Konto auf allen eigenen Geräten, sonst auf dem Gerät – und lassen sich mit den eingebauten Sammlungen mischen.
 
+### Larpmaxxer
+Bluff-Quiz für **2–10 Spieler** im Stil „wahrer Fakt mit Lücke, alle erfinden eine Antwort“ – mit eigenem Namen,
+eigenen Fakten und eigenem Look. „Larpen“ heißt im Internet-Slang *so tun als ob*, „-maxxing“ *etwas ausreizen*:
+Hier larpt man also so hart, dass alle es glauben.
+
+- **Meister Larp** (Kapuze, Pappkrone mit Klebeband, Schaumstoffschwert) moderiert. Seine **Cutscenes** laufen auf dem
+  Fernseher wie ein Hochformat-Livestream: Ringlicht, Untertitel Wort für Wort, durchrauschende Kommentare („bro is
+  larping 💀“, „+1000 Aura“). Begrüßung, Runden-Intros und eine Krönung am Schluss. Auf Wunsch spricht er mit der
+  Systemstimme; alle Cutscenes lassen sich überspringen, wenn die Hälfte auf dem Handy drückt.
+- Pro Frage: wahrer, absurder Fakt mit Lücke → alle **larpen** eine falsche Antwort (oder lassen sich mit
+  „Larp für mich“ einen Larp einflüstern) → Wahrheit, alle Larps und ein paar **Larps von Meister Larp** erscheinen →
+  alle tippen auf die Wahrheit und geben guten Larps ein **💜 W** → dramatische Auflösung Larp für Larp, die Wahrheit zuletzt.
+- **Aura:** Wahrheit gefunden +1000 · je Person, die auf deinen Larp reinfällt +500 · auf Meister Larp reingefallen −500 ·
+  je W +100. Antworten, die (fast) die Wahrheit sind, lehnt der Server ab.
+- **Drei Runden:** Aufwärmen (×1), Doppelte Aura (×2) und der Endboss-Larp im Finale (×3, eine Frage).
+- **76 Fakten** in fünf Themen (Tiere, Geschichte, Mittelalter, Internet & Popkultur, Wissenschaft & Welt). Einstellungen:
+  Fragen pro Runde, Zeit zum Larpen, Themen, Stimme an/aus.
+- **Musik:** eigener „Mittelalter-Phonk“ (Laute, Mönchschor, Kuhglocke, verzerrte 808), komplett per Code erzeugt mit
+  `node scripts/larp-audio.mjs` – dazu passende Cutscene-Effekte (Braam, Riser, Impact).
+
 ### Plopp!
 
 Antwort tippen, Kugelfisch weitergeben – bevor er platzt (2–12 Spieler).
@@ -372,7 +392,7 @@ In allen Spielen: Wer gerade nicht mitspielt, rausgeflogen oder schon fertig ist
 
 ## Musik & Geräusche
 
-- Jedes Spiel und das Menü haben eigene Hintergrundmusik (FreePD / Kevin MacLeod, gemeinfrei/CC0), die beim Wechsel weich überblendet. Vollmond wechselt zwischen Nacht- und Tagmusik; während der Erzähler spricht, wird die Musik leiser.
+- Jedes Spiel und das Menü haben eigene Hintergrundmusik (FreePD / Kevin MacLeod, gemeinfrei/CC0; Larpmaxxer mit selbst synthetisiertem Mittelalter-Phonk), die beim Wechsel weich überblendet. Vollmond wechselt zwischen Nacht- und Tagmusik; während der Erzähler spricht, wird die Musik leiser.
 - Geräusche sind echte Aufnahmen (Kenney und „adbertiser-sfx“, CC0): Menü-Klicks, Fenster auf/zu, Beitreten, Start-Jingle, Fanfare bei der Rangliste und passende Effekte in jedem Spiel.
 - Lautstärke für Musik und Geräusche sowie „Ton aus“ im Einstellungsmenü (Zahnrad) – gilt pro Gerät.
 - Dateien liegen in `public/audio/` (Quellen und Lizenzen: `public/audio/CREDITS.md`), Code in `src/app/audio/` (`useMusic`, `playSfx`).

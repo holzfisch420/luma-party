@@ -32,8 +32,8 @@ describe('Spielmenü – Knöpfe und Seiten', () => {
     expect(m.view('gibtsnicht')).toBeUndefined();
   });
 
-  it('alle 15 Spiele haben Titelbildschirm, Start-Knopf und nur erreichbare Seiten', () => {
-    expect(listLauncherGames()).toHaveLength(17);
+  it('alle Spiele haben Titelbildschirm, Start-Knopf und nur erreichbare Seiten', () => {
+    expect(listLauncherGames()).toHaveLength(18);
     for (const id of listLauncherGames().map((g) => g.id)) {
       const mod = getClientGame(id)!;
       expect(mod.TitleScreen, id).toBeTruthy();

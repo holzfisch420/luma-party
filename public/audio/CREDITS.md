@@ -23,6 +23,10 @@ Danke trotzdem an:
 | panzer.mp3 | Uberpunch |
 | theater.mp3 | Overture |
 
+## Eigene Synthese (Luma Party, frei nutzbar)
+„Mittelalter-Phonk“ für Larpmaxxer – Laute, Mönchschor, Kuhglocke und 808, komplett per Code erzeugt mit `node scripts/larp-audio.mjs`:
+`larp.mp3`, `larp-finale.mp3` sowie die Effekte `larp-braam`, `larp-riser`, `larp-impact`, `larp-bell`.
+
 ## Geräusche
 - **Kenney** (kenney.nl, CC0): UI Audio, Interface Sounds, Impact Sounds, Music Jingles, Digital Audio – über „Calinou/kenney-ui-audio“, „Calinou/kenney-interface-sounds“ und „Cy4nWare/sfx-api“ (GitHub).
 - **adbertiser-sfx** („Reodelbasalan/adbertiser-sfx“ auf GitHub, CC0): Pops, Whooshes, Publikum, Papier, Stinger, Cartoon u. a.
