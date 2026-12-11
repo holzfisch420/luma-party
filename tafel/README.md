@@ -27,7 +27,9 @@ Der Dienst `tafel` steht in der `render.yaml` im Hauptordner.
 1. Render → **Blueprints** → dieses Repository → **Sync** (bzw. neu **New → Blueprint**).
 2. Bei `DATABASE_URL` die PostgreSQL-Adresse eintragen (z. B. dieselbe Neon-Datenbank wie Luma Party).
    **Ohne Datenbank verliert die Tafel ihre Daten bei jedem Neustart** (der kostenlose Render-Tarif hat keine feste Festplatte).
-3. Optional `TAFEL_PIN` setzen – dann brauchen alle diesen Code beim ersten Öffnen.
+3. `TAFEL_ACCOUNTS` setzen: `Name:Passwort,Name2:Passwort2,…` (nur im Dashboard, nie ins Repo).
+   Die Personen auf der Tafel sind genau diese Accounts. Account dazu/weg = Variable ändern, der Dienst startet neu.
+   Ein Passwort ändern meldet alle neu ab (Anmeldung bleibt sonst gespeichert).
 4. Adresse `https://tafel-xxxx.onrender.com` an die Kolleg:innen schicken.
 
 Hinweis: Im kostenlosen Tarif schläft der Server nach 15 Minuten ohne Besuch ein; das erste Öffnen danach dauert ~30–50 Sekunden.
@@ -41,17 +43,17 @@ Der Speicher steckt in `server.mjs` (`putImage`/`getImage`/`delImage`) und läss
 
 ## Aufs iPhone
 
-Adresse in **Safari** öffnen → **Teilen** → **Zum Home-Bildschirm**. Name und Farbe eingeben, fertig.
+Adresse in **Safari** öffnen → **Teilen** → **Zum Home-Bildschirm**. Mit Benutzername und Passwort anmelden, fertig. Die Farbe lässt sich unter *Crew* ändern.
 
 ## Lokal starten
 
 ```bash
 cd tafel
 npm install
-npm start            # http://localhost:3100  (speichert in tafel/data/)
+TAFEL_ACCOUNTS='Test:test' npm start   # http://localhost:3100  (speichert in tafel/data/)
 ```
 
-Umgebungsvariablen: `PORT`, `DATABASE_URL`, `TAFEL_PIN`, `TAFEL_DATA_DIR`, `TAFEL_BOARD` (mehrere Tafeln in einer Datenbank).
+Umgebungsvariablen: `PORT`, `DATABASE_URL`, `TAFEL_ACCOUNTS`, `TAFEL_SECRET` (optional, Schlüssel für Anmelde-Tokens), `TAFEL_DATA_DIR`, `TAFEL_BOARD` (mehrere Tafeln in einer Datenbank).
 
 ## Aufbau
 

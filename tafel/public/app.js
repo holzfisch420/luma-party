@@ -31,11 +31,10 @@ function hm(ts) { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.g
 // ---------- Zustand ----------
 const LS = window.localStorage;
 const load = (k, f) => { try { return JSON.parse(LS.getItem(k)) ?? f; } catch { return f; } };
-let me = load('tafel.me', null);
-// Farben aus dem ersten (dunklen) Design auf die neue Palette umstellen
-const OLD_COLORS = ['#ffb000', '#ff4d2e', '#2ee6a6', '#4da3ff', '#c77dff', '#ff6fb5', '#e8e8e0', '#9be22e'];
-if (me && !COLORS.includes(me.color)) { me.color = COLORS[Math.max(0, OLD_COLORS.indexOf(me.color))]; LS.setItem('tafel.me', JSON.stringify(me)); }
-let pin = LS.getItem('tafel.pin') || '';
+// Angemeldet = Token vom Server. Alte Daten (vor den Accounts) aufräumen.
+let token = LS.getItem('tafel.token') || '';
+let me = token ? load('tafel.me', null) : null;
+if (!token) { LS.removeItem('tafel.me'); LS.removeItem('tafel.pin'); LS.removeItem('tafel.pending'); }
 let serverState = load('tafel.cache', null);
 let pending = load('tafel.pending', []);
 let S = emptyState();
@@ -61,9 +60,12 @@ const ui = {
 function recompute() {
   S = Object.assign(emptyState(), clone(serverState || {}));
   for (const p of pending) apply(S, clone(p.op));
+  syncMe();
 }
 const person = (id) => S.people.find((p) => p.id === id);
 const nameOf = (id) => person(id)?.name || 'Jemand';
+// eigene Farbe kommt aus der Personenliste (Name ist fix, Farbe wählbar)
+function syncMe() { const p = person(me?.id); if (p && me) { me.name = p.name; me.color = p.color; } }
 const colorOf = (id) => person(id)?.color || '#b9b3d6';
 
 function dispatch(op) {
@@ -93,13 +95,14 @@ function setLive(mode) {
 
 function connect() {
   clearTimeout(retryTimer);
+  if (!token) return;
   if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
   setLive('wait');
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', pin })); };
+  ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', token })); };
   ws.onmessage = (ev) => {
     let msg; try { msg = JSON.parse(ev.data); } catch { return; }
-    if (msg.t === 'denied') { connected = false; showGate(true); return; }
+    if (msg.t === 'denied') { connected = false; logout(); return; }
     if (msg.t === 'pong') { clearTimeout(pongTimer); return; }
     if (msg.t === 'ack') {
       pending = pending.filter((p) => p.cid !== msg.cid);
@@ -113,9 +116,9 @@ function connect() {
       serverState = msg.state;
       LS.setItem('tafel.cache', JSON.stringify(serverState));
       if (first) {
-        if (pin) LS.setItem('tafel.pin', pin);
+        if (msg.me) { me = { ...(me || {}), ...msg.me }; LS.setItem('tafel.me', JSON.stringify(me)); }
         for (const p of pending) ws.send(JSON.stringify({ t: 'op', ...p }));
-        if (!me) showGate(false); else { hideGate(); ensureMe(); }
+        hideGate();
       }
       recompute();
       render();
@@ -125,16 +128,12 @@ function connect() {
     connected = false;
     setLive('off');
     clearTimeout(retryTimer);
-    retryTimer = setTimeout(connect, Math.min(15000, 600 * 2 ** retry++));
+    if (token) retryTimer = setTimeout(connect, Math.min(15000, 600 * 2 ** retry++));
   };
   ws.onerror = () => ws.close();
 }
 function sendOp(p) { if (connected && ws?.readyState === 1) ws.send(JSON.stringify({ t: 'op', ...p })); }
 
-function ensureMe() {
-  const p = serverState?.people?.find((x) => x.id === me.id);
-  if (!p || p.name !== me.name || p.color !== me.color) dispatch({ type: 'person.upsert', id: me.id, name: me.name, color: me.color });
-}
 
 // iPhone: nach dem Entsperren ist die Verbindung oft tot, ohne es zu merken → prüfen.
 document.addEventListener('visibilitychange', () => {
@@ -150,44 +149,39 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('online', () => { retry = 0; connect(); });
 
-// ---------- Einstieg ----------
-let gateColor = me?.color || COLORS[Math.floor(Math.random() * COLORS.length)];
-function showGate(needPin) {
-  const gate = $('#gate');
-  gate.hidden = false;
-  $('#pinField').hidden = !needPin;
+// ---------- Anmeldung ----------
+function showGate(msg) {
+  $('#gate').hidden = false;
   const err = $('#gateError');
-  if (needPin && pin) { err.hidden = false; err.textContent = 'Zugangscode stimmt nicht.'; } else err.hidden = true;
-  if (me) $('#gateForm').name.value = me.name;
-  $('#gateColors').innerHTML = COLORS.map((c) => `<button type="button" data-c="${c}" style="--c:${c}" class="${c === gateColor ? 'on' : ''}" aria-label="Farbe"></button>`).join('');
+  err.hidden = !msg; err.textContent = msg || '';
   const d = new Date();
   $('#gateDate').textContent = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
 }
 function hideGate() { $('#gate').hidden = true; }
-$('#gateColors').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-c]'); if (!b) return;
-  gateColor = b.dataset.c;
-  [...$('#gateColors').children].forEach((x) => x.classList.toggle('on', x === b));
-});
-$('#gateForm').addEventListener('submit', (e) => {
+function logout(msg) {
+  token = ''; me = null; pending = [];
+  for (const k of ['tafel.token', 'tafel.me', 'tafel.pending', 'tafel.cache']) LS.removeItem(k);
+  serverState = null; recompute();
+  try { ws?.close(); } catch {}
+  clearTimeout(retryTimer);
+  showGate(msg);
+}
+$('#gateForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.currentTarget;
-  const name = f.name.value.trim();
-  if (!$('#pinField').hidden) {
-    pin = f.pin.value.trim();
-    if (!name) return;
-    me = { id: me?.id || uid(), name, color: gateColor };
-    LS.setItem('tafel.me', JSON.stringify(me));
-    try { ws?.close(); } catch {}
+  const btn = f.querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: f.user.value, pass: f.pass.value }) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { showGate(data.error || 'Anmelden hat nicht geklappt.'); return; }
+    token = data.token; me = { id: data.id, name: data.name };
+    LS.setItem('tafel.token', token); LS.setItem('tafel.me', JSON.stringify(me));
+    f.pass.value = '';
+    hideGate(); vibrate(20);
     retry = 0; connect();
-    return;
-  }
-  if (!name) return;
-  me = { id: me?.id || uid(), name, color: gateColor };
-  LS.setItem('tafel.me', JSON.stringify(me));
-  hideGate();
-  ensureMe();
-  vibrate(20);
+  } catch { showGate('Keine Verbindung – versuch es gleich nochmal.'); }
+  finally { btn.disabled = false; }
 });
 
 // ---------- Uhr ----------
@@ -683,7 +677,7 @@ function renderCrew() {
     </div>
     <div class="h-sec" style="margin-top:26px">Crew <small>${S.people.length} AN BORD</small></div>
     <div class="people">${S.people.map((p) => `<span class="person"><span class="avatar" style="--c:${p.color}">${esc(initial(p.name))}</span><span class="person-name">${esc(p.name)}</span></span>`).join('')}</div>
-    <div class="done-bar"><button class="link" data-act="invite">Kolleg:innen einladen</button><button class="link" data-act="manage">Crew verwalten</button></div>
+    <div class="done-bar"><button class="link" data-act="invite">Link teilen</button><button class="link" data-act="logout">Abmelden</button></div>
     ${isIOS && !standalone ? '<div class="hint"><b>Aufs iPhone holen:</b> In Safari unten auf <b>Teilen</b> tippen → <b>„Zum Home-Bildschirm“</b>. Dann startet die Tafel wie eine App, ohne Adressleiste.</div>' : ''}
     <div class="h-sec" style="margin-top:26px">Was so lief <small>Verlauf</small></div>
     <div class="log">${groups.map((g) => `<div class="log-day">${g.label}</div>${g.items.map((l) =>
@@ -693,7 +687,7 @@ function renderCrew() {
 $('#crewView').addEventListener('click', async (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'profile') openProfileSheet();
-  if (act === 'manage') openManageSheet();
+  if (act === 'logout' && confirm('Abmelden?')) logout();
   if (act === 'invite') {
     const data = { title: 'Tafel', text: 'Unsere gemeinsame Team-Tafel – öffnen und auf den Home-Bildschirm legen:', url: location.origin };
     if (navigator.share) { try { await navigator.share(data); } catch {} }
@@ -704,7 +698,7 @@ $('#crewView').addEventListener('click', async (e) => {
 function openProfileSheet() {
   let color = me.color;
   openSheet(`<form autocomplete="off"><h2>Dein Profil</h2>
-    <label class="field"><span>Name</span><input name="name" maxlength="24" required value="${esc(me.name)}"></label>
+    <p class="meta-line">Angemeldet als <b>${esc(me.name)}</b></p>
     <div class="field"><span>Farbe</span><div class="swatches">${COLORS.map((c) => `<button type="button" data-c="${c}" style="--c:${c}" class="${c === color ? 'on' : ''}" aria-label="Farbe"></button>`).join('')}</div></div>
     <div class="actions"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button class="btn btn-amber grow">Speichern</button></div></form>`, (root) => {
     const f = root.querySelector('form');
@@ -713,27 +707,8 @@ function openProfileSheet() {
     root.querySelector('[data-close]').onclick = closeSheet;
     f.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (!f.name.value.trim()) return;
-      me = { ...me, name: f.name.value.trim().slice(0, 24), color };
-      LS.setItem('tafel.me', JSON.stringify(me));
-      dispatch({ type: 'person.upsert', id: me.id, name: me.name, color: me.color });
+      dispatch({ type: 'person.upsert', id: me.id, name: me.name, color });
       closeSheet();
-    });
-  });
-}
-
-function openManageSheet() {
-  const draw = () => S.people.map((p) => `<div class="duty-edit" style="grid-template-columns:30px 1fr 44px" data-id="${p.id}">
-    <span class="avatar sm" style="--c:${p.color}">${esc(initial(p.name))}</span><span class="person-name">${esc(p.name)}${p.id === me.id ? ' (ich)' : ''}</span>
-    ${p.id === me.id ? '<span></span>' : '<button type="button" class="x" aria-label="Entfernen">×</button>'}</div>`).join('');
-  openSheet(`<h2>Crew verwalten</h2><p class="meta-line">Wer nicht mehr dabei ist, kann von der Tafel genommen werden. Öffnet die Person die App wieder, steigt sie automatisch neu ein.</p>
-    <div id="crewList">${draw()}</div>
-    <div class="actions" style="margin-top:14px"><button type="button" class="btn btn-amber btn-block" data-close>Fertig</button></div>`, (root) => {
-    root.querySelector('[data-close]').onclick = closeSheet;
-    root.querySelector('#crewList').addEventListener('click', (e) => {
-      if (!e.target.closest('.x')) return;
-      const id = e.target.closest('[data-id]').dataset.id;
-      if (confirm(`${nameOf(id)} von der Tafel nehmen?`)) { dispatch({ type: 'person.remove', id }); root.querySelector('#crewList').innerHTML = draw(); }
     });
   });
 }
@@ -766,7 +741,7 @@ async function uploadFile(file) {
     const thumb = await toJpeg(img, 360, 0.66);   // ca. 15–25 KB
     const res = await fetch('/api/pot', {
       method: 'POST',
-      headers: { 'x-tafel-pin': pin, 'x-tafel-person': me.id, 'x-thumb-len': String(thumb.blob.size), 'x-w': String(full.w), 'x-h': String(full.h), 'content-type': 'application/octet-stream' },
+      headers: { 'x-tafel-token': token, 'x-thumb-len': String(thumb.blob.size), 'x-w': String(full.w), 'x-h': String(full.h), 'content-type': 'application/octet-stream' },
       body: new Blob([thumb.blob, full.blob]),
     });
     const data = await res.json().catch(() => ({}));
@@ -1119,6 +1094,7 @@ function renderBadges() {
 
 // ---------- Rendern ----------
 function render() {
+  if (!me) return; // nicht angemeldet: Login liegt drüber
   updateViewer();
   renderTicker();
   renderBadges();
@@ -1134,5 +1110,4 @@ function render() {
 recompute();
 tickClock(true);
 setTab(ui.tab);
-if (!me) showGate(false);
-connect();
+if (!token) showGate(); else connect();

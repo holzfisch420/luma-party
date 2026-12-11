@@ -42,6 +42,6 @@ services:
       # Ohne sie geht die Tafel bei jedem Neustart verloren!
       - key: DATABASE_URL
         sync: false
-      # Optional: Zugangscode, den alle beim ersten Öffnen eingeben (z. B. 4-stellige Zahl).
-      - key: TAFEL_PIN
+      # Accounts (geheim, nur im Render-Dashboard): Name:Passwort,Name2:Passwort2,…
+      - key: TAFEL_ACCOUNTS
         sync: false

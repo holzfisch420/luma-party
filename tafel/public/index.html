@@ -82,23 +82,22 @@
 
   <!-- Einstieg -->
   <div class="gate" id="gate" hidden>
-    <form class="ticket" id="gateForm" autocomplete="off">
+    <form class="ticket" id="gateForm">
       <div class="ticket-head">
         <span>👋</span><span>Team-Tafel</span>
       </div>
       <h1 class="ticket-title">Hey du!</h1>
       <p class="ticket-text">Eine Tafel für alle: Aufgaben, Wochenpflichten und Termine – live auf jedem Handy.</p>
-      <label class="field" id="pinField" hidden>
-        <span>Zugangscode</span>
-        <input name="pin" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="vom Team erhalten (Zahlen oder Buchstaben)">
+      <label class="field">
+        <span>Benutzername</span>
+        <input name="user" maxlength="24" autocomplete="username" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="z. B. Noa" required>
       </label>
       <label class="field">
-        <span>Dein Name</span>
-        <input name="name" maxlength="24" placeholder="z. B. Noa" required>
+        <span>Passwort</span>
+        <input name="pass" type="password" maxlength="100" autocomplete="current-password" required>
       </label>
-      <div class="field"><span>Deine Farbe</span><div class="swatches" id="gateColors"></div></div>
       <p class="gate-error" id="gateError" hidden></p>
-      <button class="btn btn-amber btn-block" type="submit">Los geht's 🚀</button>
+      <button class="btn btn-amber btn-block" type="submit">Anmelden 🚀</button>
       <div class="ticket-perf" aria-hidden="true"></div>
       <div class="ticket-foot"><span>Heute</span><span id="gateDate"></span></div>
     </form>
