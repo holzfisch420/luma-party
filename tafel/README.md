@@ -1,0 +1,52 @@
+# Tafel – die Team-Tafel fürs iPhone
+
+Gemeinsame To-do-Liste, Wochen-Stempelkarte und Kalender für ein kleines Team.
+Alles synchronisiert **live**: Trägt jemand etwas ein, bearbeitet oder hakt es ab, sehen es alle anderen sofort.
+
+Design: eine Bahnhofs-Abfahrtstafel (Fallblatt-Uhr, Laufschrift, Gleise) trifft eine alte Stempelkarte aus Papier.
+
+## Funktionen
+
+| Tab | Was |
+| --- | --- |
+| **Abfahrt** | Aufgaben: schnell eintragen, abhaken (mit Rückgängig), bearbeiten, zuteilen („Gleis“), Fälligkeit, „eilig“. Filter Offen / Meine / Eilig / Erledigt. Verspätete Aufgaben werden rot. |
+| **Woche** | Stempelkarte: Wochenpflichten, die *jede Person* erledigen muss (auch mehrmals pro Woche, z. B. „Küchendienst 2×“). Antippen = stempeln. Team-Übersicht mit Fortschritt und was noch fehlt. Wochen vor/zurück. |
+| **Fahrplan** | Monatskalender mit Terminen (Balken) und fälligen Aufgaben (Punkte), Tagesansicht, nächste Termine. Tag zweimal antippen = neuer Termin. |
+| **Crew** | Eigenes Profil (Name, Farbe), eigene Zahlen, Team-Liste, Einladen-Link, Verlauf („Durchsagen“: wer hat wann was gemacht). |
+
+Kurzbefehle im Eingabefeld: `Offerte senden ! @Lia morgen` → eilig, Lia zugeteilt, fällig morgen.
+
+Weitere Details: funktioniert kurz offline (Änderungen werden nachgeschickt), läuft als Vollbild-App vom
+Home-Bildschirm, Badge am Tab für eigene fällige Aufgaben und (ab Donnerstag) offene Wochenpflichten.
+
+## Online stellen (Render, kostenlos)
+
+Der Dienst `tafel` steht in der `render.yaml` im Hauptordner.
+
+1. Render → **Blueprints** → dieses Repository → **Sync** (bzw. neu **New → Blueprint**).
+2. Bei `DATABASE_URL` die PostgreSQL-Adresse eintragen (z. B. dieselbe Neon-Datenbank wie Luma Party).
+   **Ohne Datenbank verliert die Tafel ihre Daten bei jedem Neustart** (der kostenlose Render-Tarif hat keine feste Festplatte).
+3. Optional `TAFEL_PIN` setzen – dann brauchen alle diesen Code beim ersten Öffnen.
+4. Adresse `https://tafel-xxxx.onrender.com` an die Kolleg:innen schicken.
+
+Hinweis: Im kostenlosen Tarif schläft der Server nach 15 Minuten ohne Besuch ein; das erste Öffnen danach dauert ~30–50 Sekunden.
+
+## Aufs iPhone
+
+Adresse in **Safari** öffnen → **Teilen** → **Zum Home-Bildschirm**. Name und Farbe eingeben, fertig.
+
+## Lokal starten
+
+```bash
+cd tafel
+npm install
+npm start            # http://localhost:3100  (speichert in tafel/data/)
+```
+
+Umgebungsvariablen: `PORT`, `DATABASE_URL`, `TAFEL_PIN`, `TAFEL_DATA_DIR`, `TAFEL_BOARD` (mehrere Tafeln in einer Datenbank).
+
+## Aufbau
+
+- `server.mjs` – Node-Server: statische Dateien, WebSocket `/ws`, Speicherung (Postgres oder JSON-Datei)
+- `public/model.js` – gemeinsame Datenlogik, läuft identisch auf Server und Handy (sofortige Anzeige, Server entscheidet)
+- `public/app.js`, `public/style.css`, `public/index.html` – die App (ohne Build-Schritt)

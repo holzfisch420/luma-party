@@ -1,0 +1,17 @@
+{
+  "name": "tafel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tafel – gemeinsame Team-To-do-Liste, Wochen-Stempelkarte und Kalender (Echtzeit)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.23.1",
+    "ws": "^8.23.2"
+  }
+}
