@@ -1,7 +1,7 @@
 // Gemeinsame Datenlogik – läuft identisch im Browser (sofortige Anzeige) und auf dem Server (Wahrheit).
 // Jede Änderung ist eine "Op" { type, ...daten, by, at }. apply(state, op) verändert den Zustand.
 
-export const COLORS = ['#ffb000', '#ff4d2e', '#2ee6a6', '#4da3ff', '#c77dff', '#ff6fb5', '#e8e8e0', '#9be22e'];
+export const COLORS = ['#7c5cff', '#ff5fa2', '#ffb020', '#22cf98', '#3db4ff', '#ff7a45', '#b04dff', '#14c2c2'];
 
 export function emptyState() {
   return { rev: 0, people: [], todos: [], duties: [], checks: {}, events: [], log: [], pot: [] };
@@ -43,7 +43,7 @@ export function apply(state, op) {
       if (!isId(op.id)) return false;
       const name = str(op.name, 24);
       if (!name) return false;
-      const color = COLORS.includes(op.color) ? op.color : COLORS[0];
+      const color = typeof op.color === 'string' && /^#[0-9a-f]{6}$/i.test(op.color) ? op.color.toLowerCase() : COLORS[0];
       const existing = state.people.find((p) => p.id === op.id);
       if (existing) {
         if (existing.name === name && existing.color === color) return false;

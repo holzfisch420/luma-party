@@ -1,14 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0b0b0a"/>
-  <g>
-    <rect x="96" y="112" width="152" height="200" rx="14" fill="#1d1d19"/>
-    <rect x="264" y="112" width="152" height="200" rx="14" fill="#1d1d19"/>
-    <rect x="96" y="210" width="320" height="6" fill="#0b0b0a"/>
-    <path d="M136 150h72v24h-24v110h-24V174h-24z" fill="#ffb000"/>
-    <path d="M304 150h72v24h-48v32h40v24h-40v54h-24z" fill="#ffb000"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9b8ff"/><stop offset=".55" stop-color="#ffc2de"/><stop offset="1" stop-color="#ffe3a3"/></linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a58dff"/><stop offset="1" stop-color="#5b3fe0"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="rotate(-8 256 256)">
+    <rect x="106" y="126" width="300" height="300" rx="86" fill="#4a30c4"/>
+    <rect x="106" y="96" width="300" height="300" rx="86" fill="url(#tile)"/>
+    <ellipse cx="190" cy="138" rx="60" ry="22" fill="#fff" opacity=".22"/>
+    <circle cx="186" cy="196" r="46" fill="#e9a300"/><circle cx="186" cy="188" r="46" fill="#ffc23d"/>
+    <circle cx="322" cy="216" r="36" fill="#d93f81"/><circle cx="322" cy="209" r="36" fill="#ff5fa2"/>
+    <circle cx="240" cy="318" r="40" fill="#13a97a"/><circle cx="240" cy="311" r="40" fill="#22cf98"/>
   </g>
-  <rect x="96" y="350" width="200" height="22" fill="#ffb000"/>
-  <rect x="96" y="388" width="120" height="22" fill="#ff4d2e"/>
-  <rect x="232" y="388" width="184" height="22" fill="#2e2e28"/>
-  <circle cx="392" cy="361" r="11" fill="#2ee6a6"/>
 </svg>

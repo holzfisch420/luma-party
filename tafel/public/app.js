@@ -9,7 +9,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseYmd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const DOW = ['SO', 'MO', 'DI', 'MI', 'DO', 'FR', 'SA'];
+const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const MON_SHORT = ['JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ'];
 const today = () => ymd(new Date());
@@ -32,6 +32,9 @@ function hm(ts) { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.g
 const LS = window.localStorage;
 const load = (k, f) => { try { return JSON.parse(LS.getItem(k)) ?? f; } catch { return f; } };
 let me = load('tafel.me', null);
+// Farben aus dem ersten (dunklen) Design auf die neue Palette umstellen
+const OLD_COLORS = ['#ffb000', '#ff4d2e', '#2ee6a6', '#4da3ff', '#c77dff', '#ff6fb5', '#e8e8e0', '#9be22e'];
+if (me && !COLORS.includes(me.color)) { me.color = COLORS[Math.max(0, OLD_COLORS.indexOf(me.color))]; LS.setItem('tafel.me', JSON.stringify(me)); }
 let pin = LS.getItem('tafel.pin') || '';
 let serverState = load('tafel.cache', null);
 let pending = load('tafel.pending', []);
@@ -58,7 +61,7 @@ function recompute() {
 }
 const person = (id) => S.people.find((p) => p.id === id);
 const nameOf = (id) => person(id)?.name || 'Jemand';
-const colorOf = (id) => person(id)?.color || '#5b584d';
+const colorOf = (id) => person(id)?.color || '#b9b3d6';
 
 function dispatch(op) {
   if (!me) return;
@@ -238,9 +241,9 @@ function dueInfo(t) {
   const d = parseYmd(t.due);
   const small = `${DOW[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
   let big = small.slice(3);
-  if (n === 0) big = 'HEUTE'; else if (n === 1) big = 'MORGEN'; else if (n === -1) big = 'GESTERN';
+  if (n === 0) big = 'Heute'; else if (n === 1) big = 'Morgen'; else if (n === -1) big = 'Gestern';
   else if (n > 1 && n < 7) big = DOW[d.getDay()];
-  return { big, small: n >= -1 && n <= 1 ? small : n > 1 && n < 7 ? small.slice(3) : `${n < 0 ? 'seit ' + -n + ' T.' : 'in ' + n + ' T.'}`, cls: !t.done && n < 0 ? 'late' : '' };
+  return { big, small: n >= -1 && n <= 1 ? small : n > 1 && n < 7 ? small.slice(3) : `${n < 0 ? 'seit ' + -n + ' Tagen' : 'in ' + n + ' Tagen'}`, cls: !t.done && n < 0 ? 'late' : '' };
 }
 function sortTodos(list) {
   const rank = (t) => (t.urgent ? 0 : 1);
@@ -269,10 +272,10 @@ function renderTodos() {
   const board = $('#todoBoard');
   if (!list.length) {
     const msgs = {
-      open: ['Freie Fahrt', 'Keine offenen Aufgaben. Oben etwas eintragen.'],
-      mine: ['Nichts auf deinem Gleis', 'Dir ist gerade nichts zugeteilt.'],
-      urgent: ['Alles pünktlich', 'Nichts Eiliges, nichts Verspätetes.'],
-      done: ['Noch nichts erledigt', 'Erledigte Aufgaben landen hier.'],
+      open: ['Alles erledigt! 🎉', 'Nichts offen. Oben einfach was Neues eintippen.'],
+      mine: ['Chill-Modus 😎', 'Dir ist gerade nichts zugeteilt.'],
+      urgent: ['Alles easy 🌈', 'Nichts Eiliges, nichts zu spät.'],
+      done: ['Noch nichts abgehakt', 'Erledigte Aufgaben landen hier. ✅'],
     }[ui.filter];
     board.innerHTML = `<div class="board"><div class="empty"><strong>${msgs[0]}</strong>${msgs[1]}</div></div>`;
     return;
@@ -283,16 +286,16 @@ function renderTodos() {
     seenRows.add(key);
     const d = dueInfo(t);
     const a = person(t.assignee);
-    let pill = '<span class="pill">OFFEN</span>';
-    if (t.done) pill = '<span class="pill ok">ERLEDIGT</span>';
-    else if (t.urgent) pill = '<span class="pill urgent">EILIG</span>';
-    else if (d.cls === 'late') pill = '<span class="pill late">VERSPÄTET</span>';
+    let pill = '<span class="pill">offen</span>';
+    if (t.done) pill = '<span class="pill ok">erledigt ✓</span>';
+    else if (t.urgent) pill = '<span class="pill urgent">eilig 🔥</span>';
+    else if (d.cls === 'late') pill = '<span class="pill late">zu spät ⏰</span>';
     const meta = t.done ? `✓ ${esc(nameOf(t.doneBy))} · ${ago(t.doneAt)}` : `${t.note ? '✎ ' + esc(t.note.slice(0, 40)) + (t.note.length > 40 ? '…' : '') + ' · ' : ''}von ${esc(nameOf(t.createdBy))}`;
     return `<div class="row ${t.done ? 'done' : ''} ${isNew ? 'new' : ''}" data-id="${t.id}" style="--assignee:${a ? a.color : 'transparent'}">
       <button class="check" data-act="toggle" aria-label="${t.done ? 'Wieder öffnen' : 'Erledigt'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></button>
       <div class="due ${d.cls}">${d.big}<small>${d.small}</small></div>
       <button class="dest" data-act="edit"><div class="dest-title">${esc(t.title)}</div><div class="dest-meta">${meta}</div></button>
-      <div class="status">${a ? `<span class="gleis" style="--c:${a.color}">${esc(initial(a.name))}</span>` : '<span class="gleis all">ALLE</span>'}${pill}</div>
+      <div class="status">${a ? `<span class="gleis" style="--c:${a.color}">${esc(initial(a.name))}</span>` : '<span class="gleis all">alle</span>'}${pill}</div>
     </div>`;
   }).join('');
   boardPrimed = true;
@@ -445,7 +448,7 @@ function renderWeek() {
       <button data-week="1" aria-label="Nächste Woche">›</button>
     </div>`;
   if (!S.duties.length) {
-    $('#weekView').innerHTML = `${head}<div class="board"><div class="empty"><strong>Leere Karte</strong>Legt fest, was jede Person pro Woche erledigt haben muss –<br>z. B. „Stunden eintragen“, „Küche aufräumen“, „Wochenbericht“.<br><br><button class="btn btn-amber" data-act="duties">Wochenpflichten festlegen</button></div></div>`;
+    $('#weekView').innerHTML = `${head}<div class="board"><div class="empty"><strong>Noch leer ✍️</strong>Legt fest, was jede Person pro Woche erledigt haben muss –<br>z. B. „Stunden eintragen“, „Küche aufräumen“, „Wochenbericht“.<br><br><button class="btn btn-amber" data-act="duties">Wochenpflichten festlegen</button></div></div>`;
     return;
   }
   const wk = S.checks[w.key] || {};
@@ -456,7 +459,7 @@ function renderWeek() {
       const on = i < c;
       const fresh = on && ui.freshSlot === `${w.key}:${d.id}:${pid}:${i}`;
       const r = ((di * 7 + i * 13) % 30) - 18;
-      return `<button class="slot ${on ? 'on' : ''} ${fresh ? 'fresh' : ''}" data-duty="${d.id}" data-i="${i}" aria-label="${esc(d.title)} ${i + 1}">${on ? `<span class="ink" style="--r:${r}deg"><span>KW${w.num}</span>✓</span>` : ''}</button>`;
+      return `<button class="slot ${on ? 'on' : ''} ${fresh ? 'fresh' : ''}" data-duty="${d.id}" data-i="${i}" aria-label="${esc(d.title)} ${i + 1}">${on ? `<span class="ink" style="--r:${r}deg;--sticker:${p?.color || '#7c5cff'}">✓</span>` : ''}</button>`;
     }).join('');
     return `<div class="duty"><div class="duty-name">${esc(d.title)}<small>${d.times > 1 ? `${d.times}× pro Woche · ${c}/${d.times}` : '1× pro Woche'}</small></div><div class="slots">${slots}</div></div>`;
   }).join('');
@@ -477,7 +480,7 @@ function renderWeek() {
       </div>
       ${duties}
     </div>
-    <div class="h-sec" style="margin-top:28px">Team <small>TIPPEN = KARTE ÖFFNEN</small></div>
+    <div class="h-sec" style="margin-top:28px">Team <small>Antippen = Karte ansehen</small></div>
     <div class="team">${team}</div>
     <div class="done-bar"><span class="label">${S.duties.length} Wochenpflichten</span><button class="link" data-act="duties">Pflichten bearbeiten</button></div>`;
   ui.freshSlot = '';
@@ -565,24 +568,24 @@ function renderCal() {
   const sel = parseYmd(ui.calSel);
   const items = [
     ...(evBy[ui.calSel] || []).sort((a, b) => (a.time || '99').localeCompare(b.time || '99')).map((e) =>
-      `<button class="slot-row" data-event="${e.id}"><span class="slot-time">${e.time || 'GANZT.'}</span><span><div class="slot-title">${esc(e.title)}</div>${e.note ? `<div class="slot-note">${esc(e.note)}</div>` : ''}</span><span class="label">${esc(initial(nameOf(e.createdBy)))}</span></button>`),
+      `<button class="slot-row" data-event="${e.id}"><span class="slot-time">${e.time || 'ganzt.'}</span><span><div class="slot-title">${esc(e.title)}</div>${e.note ? `<div class="slot-note">${esc(e.note)}</div>` : ''}</span><span class="label">${esc(initial(nameOf(e.createdBy)))}</span></button>`),
     ...(tdBy[ui.calSel] || []).map((t) =>
-      `<button class="slot-row" data-todo="${t.id}"><span class="slot-time task">AUFGABE</span><span><div class="slot-title">${esc(t.title)}</div><div class="slot-note">${t.assignee ? esc(nameOf(t.assignee)) : 'Alle'}</div></span><span class="gleis" style="--c:${colorOf(t.assignee)}">${t.assignee ? esc(initial(nameOf(t.assignee))) : '·'}</span></button>`),
+      `<button class="slot-row" data-todo="${t.id}"><span class="slot-time task">TO-DO</span><span><div class="slot-title">${esc(t.title)}</div><div class="slot-note">${t.assignee ? esc(nameOf(t.assignee)) : 'Alle'}</div></span>${t.assignee ? `<span class="gleis" style="--c:${colorOf(t.assignee)}">${esc(initial(nameOf(t.assignee)))}</span>` : '<span class="gleis all">alle</span>'}</button>`),
   ].join('');
 
   const upcoming = S.events.filter((e) => e.date >= t0).sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99'))).slice(0, 6);
   const upHtml = upcoming.map((e) => {
     const d = parseYmd(e.date); const n = dayDiff(e.date);
-    const when = n === 0 ? 'HEUTE' : n === 1 ? 'MORGEN' : `${DOW[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
+    const when = n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${DOW[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
     return `<button class="slot-row" data-event="${e.id}"><span class="slot-time">${e.time || '—'}</span><span><div class="slot-title">${esc(e.title)}</div><div class="slot-note">${when}</div></span><span class="label">${n > 1 ? `in ${n} T.` : ''}</span></button>`;
   }).join('');
 
   $('#calView').innerHTML = `<div class="cal-head"><b>${MONTHS[m.getMonth()]}<small>${m.getFullYear()}</small></b>
-      <div class="nav"><button data-month="-1" aria-label="Voriger Monat">‹</button><button data-month="0">HEUTE</button><button data-month="1" aria-label="Nächster Monat">›</button></div></div>
+      <div class="nav"><button data-month="-1" aria-label="Voriger Monat">‹</button><button data-month="0">Heute</button><button data-month="1" aria-label="Nächster Monat">›</button></div></div>
     <div class="grid7">${['MO', 'DI', 'MI', 'DO', 'FR', 'SA', 'SO'].map((d) => `<div class="dow">${d}</div>`).join('')}${cells}</div>
     <div class="agenda">
       <div class="agenda-head"><b>${DOW[sel.getDay()]} ${sel.getDate()}. ${MONTHS[sel.getMonth()]}</b><button class="link" data-act="addEvent">+ Termin</button></div>
-      ${items || '<div class="board"><div class="empty" style="padding:22px">Keine Abfahrten an diesem Tag.</div></div>'}
+      ${items || '<div class="board"><div class="empty" style="padding:22px">Nichts los an diesem Tag 🌤️</div></div>'}
     </div>
     ${upHtml ? `<div class="upcoming"><div class="h-sec">Nächste Termine</div>${upHtml}</div>` : ''}`;
 }
@@ -667,11 +670,11 @@ function renderCrew() {
   $('#crewView').innerHTML = `
     <div class="me-card">
       <span class="avatar" style="--c:${me.color}">${esc(initial(me.name))}</span>
-      <div><div class="label">Fahrgast</div><div class="me-name">${esc(me.name)}</div></div>
+      <div><div class="label">Das bist du 👋</div><div class="me-name">${esc(me.name)}</div></div>
       <button class="link" data-act="profile">Ändern</button>
     </div>
     <div class="stats">
-      <div class="stat"><b>${mineOpen}</b><span>auf meinem Gleis</span></div>
+      <div class="stat"><b>${mineOpen}</b><span>für mich offen</span></div>
       <div class="stat"><b>${doneWeek}</b><span>erledigt (Woche)</span></div>
       <div class="stat"><b>${pr.pct}%</b><span>Stempelkarte</span></div>
     </div>
@@ -679,7 +682,7 @@ function renderCrew() {
     <div class="people">${S.people.map((p) => `<span class="person"><span class="avatar" style="--c:${p.color}">${esc(initial(p.name))}</span><span class="person-name">${esc(p.name)}</span></span>`).join('')}</div>
     <div class="done-bar"><button class="link" data-act="invite">Kolleg:innen einladen</button><button class="link" data-act="manage">Crew verwalten</button></div>
     ${isIOS && !standalone ? '<div class="hint"><b>Aufs iPhone holen:</b> In Safari unten auf <b>Teilen</b> tippen → <b>„Zum Home-Bildschirm“</b>. Dann startet die Tafel wie eine App, ohne Adressleiste.</div>' : ''}
-    <div class="h-sec" style="margin-top:26px">Durchsagen <small>LETZTE AKTIVITÄT</small></div>
+    <div class="h-sec" style="margin-top:26px">Was so lief <small>Verlauf</small></div>
     <div class="log">${groups.map((g) => `<div class="log-day">${g.label}</div>${g.items.map((l) =>
       `<div class="log-item"><time>${hm(l.at)}</time><i style="--c:${colorOf(l.by)}"></i><span>${esc(l.text)}</span></div>`).join('')}`).join('') || '<div class="empty">Noch keine Durchsagen.</div>'}</div>`;
 }
@@ -912,7 +915,7 @@ function renderTicker() {
   for (const e of S.events.filter((x) => x.date === t0).sort((a, b) => (a.time || '').localeCompare(b.time || ''))) parts.push(`Heute ${e.time || ''} · ${esc(e.title)}`);
   for (const l of S.log.slice(0, 8)) parts.push(`${hm(l.at)} ${esc(l.text)}`);
   if (!parts.length) parts.push('Willkommen an der Tafel', 'Aufgaben eintragen, abhaken, stempeln – alle sehen es sofort');
-  const html = parts.map((p) => `<span>+++ ${p}</span>`).join('');
+  const html = parts.map((p) => `<span>✦ ${p}</span>`).join('');
   if (html === lastTicker) return;
   lastTicker = html;
   const tr = $('#ticker');
