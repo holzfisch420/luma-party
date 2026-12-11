@@ -186,9 +186,42 @@ export function apply(state, op) {
       if (!isId(op.id) || !/^\d{4}-W\d{2}$/.test(op.week || '')) return false;
       state.pot ||= [];
       if (state.pot.some((x) => x.id === op.id)) return false;
-      state.pot.push({ id: op.id, by: op.by || '', week: op.week, at, w: op.w | 0, h: op.h | 0, caption: str(op.caption, 80) });
+      state.pot.push({ id: op.id, by: op.by || '', week: op.week, at, w: op.w | 0, h: op.h | 0, caption: str(op.caption, 80), likes: [], comments: [], tags: [] });
       const n = state.pot.filter((x) => x.by === op.by && x.week === op.week).length;
       addLog(state, op, n === POT_GOAL ? `${who} hat die ${POT_GOAL} Bilder voll 🎯` : `${who} hat ein Bild in den Pot geworfen (${n}/${POT_GOAL})`);
+      return true;
+    }
+    case 'pot.like': {
+      const img = potImg(state, op.id);
+      if (!img || !op.by || img.by === op.by) return false; // eigene Bilder kann man nicht liken
+      const on = typeof op.on === 'boolean' ? op.on : !img.likes.includes(op.by);
+      if (on === img.likes.includes(op.by)) return false;
+      img.likes = on ? [...img.likes, op.by] : img.likes.filter((x) => x !== op.by);
+      return true;
+    }
+    case 'pot.tag': {
+      const img = potImg(state, op.id);
+      if (!img || !POT_TAGS.some((t) => t.id === op.tag)) return false;
+      const on = typeof op.on === 'boolean' ? op.on : !img.tags.includes(op.tag);
+      if (on === img.tags.includes(op.tag)) return false;
+      img.tags = on ? [...img.tags, op.tag] : img.tags.filter((x) => x !== op.tag);
+      if (on) addLog(state, op, `${who} hat ein Bild von ${personName(state, img.by)} als ${POT_TAGS.find((t) => t.id === op.tag).label} markiert`);
+      return true;
+    }
+    case 'pot.comment': {
+      const img = potImg(state, op.id);
+      const text = str(op.text, 300);
+      if (!img || !text || !isId(op.cid) || img.comments.some((c) => c.id === op.cid)) return false;
+      img.comments.push({ id: op.cid, by: op.by || '', at, text });
+      if (img.comments.length > 200) img.comments.shift();
+      addLog(state, op, `${who} hat ein Bild von ${personName(state, img.by)} kommentiert: „${text.length > 40 ? text.slice(0, 40) + '…' : text}“`);
+      return true;
+    }
+    case 'pot.uncomment': {
+      const img = potImg(state, op.id);
+      const c = img?.comments.find((x) => x.id === op.cid);
+      if (!c || c.by !== op.by) return false; // nur eigene Kommentare
+      img.comments = img.comments.filter((x) => x.id !== op.cid);
       return true;
     }
     case 'pot.delete': {
@@ -202,7 +235,44 @@ export function apply(state, op) {
   return false;
 }
 
+function potImg(state, id) {
+  const img = (state.pot || []).find((x) => x.id === id);
+  if (img) { img.likes ||= []; img.comments ||= []; img.tags ||= []; }
+  return img;
+}
+
 // ---------- Pot-Rangliste ----------
+export const POT_TAGS = [
+  { id: 'story', label: 'Story-Kandidat', short: 'Story', emoji: '📱' },
+  { id: 'post', label: 'Post-Kandidat', short: 'Post', emoji: '🖼️' },
+  { id: 'profil', label: 'Profilbild-Kandidat', short: 'Profilbild', emoji: '👤' },
+];
+
+/** Monat eines Bildes, z. B. "2026-12" (Ortszeit). */
+export function monthKey(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Best of: alle gelikten Bilder eines Monats, nach Likes sortiert (bei Gleichstand das ältere zuerst). */
+export function potBestOf(state, month) {
+  return (state.pot || [])
+    .filter((x) => (x.likes || []).length && monthKey(x.at) === month)
+    .sort((a, b) => b.likes.length - a.likes.length || a.at - b.at);
+}
+
+/** Meiste Likes: erhaltene Likes pro Person (month = null → gesamt). */
+export function potLikesRank(state, month = null) {
+  const tot = new Map(state.people.map((p) => [p.id, { id: p.id, likes: 0, images: 0, top: 0 }]));
+  for (const img of state.pot || []) {
+    if (month && monthKey(img.at) !== month) continue;
+    const r = tot.get(img.by);
+    if (!r) continue;
+    const n = (img.likes || []).length;
+    r.likes += n; r.images++; r.top = Math.max(r.top, n);
+  }
+  return [...tot.values()].sort((a, b) => b.likes - a.likes || b.top - a.top || a.images - b.images);
+}
 export const POT_GOAL = 5;     // Bilder pro Person und Woche
 export const POT_BONUS = 3;    // Bonuspunkte für eine volle Woche
 export const POT_FIRST = 2;    // Extra für die erste Person, die voll ist

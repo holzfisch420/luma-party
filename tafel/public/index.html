@@ -106,10 +106,20 @@
 
   <!-- Bildbetrachter -->
   <div class="viewer" id="viewer" hidden>
-    <img id="viewerImg" alt="">
-    <div class="viewer-bar" id="viewerBar"></div>
-    <button class="viewer-nav prev" data-v="-1" aria-label="Vorheriges Bild">‹</button>
-    <button class="viewer-nav next" data-v="1" aria-label="Nächstes Bild">›</button>
+    <div class="viewer-top"><span id="viewerCount"></span><button class="viewer-x" data-vact="close" aria-label="Schliessen">✕</button></div>
+    <div class="viewer-stage" id="viewerStage">
+      <img id="viewerImg" alt="">
+      <button class="viewer-nav prev" data-v="-1" aria-label="Vorheriges Bild">‹</button>
+      <button class="viewer-nav next" data-v="1" aria-label="Nächstes Bild">›</button>
+    </div>
+    <div class="viewer-panel" id="viewerPanel">
+      <div id="viewerInfo"></div>
+      <div class="comments" id="viewerComments"></div>
+      <form class="comment-form" id="commentForm" autocomplete="off">
+        <input id="commentInput" maxlength="300" placeholder="Kommentieren …" enterkeyhint="send" aria-label="Kommentar">
+        <button aria-label="Senden">➤</button>
+      </form>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
