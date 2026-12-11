@@ -1,4 +1,4 @@
-import { apply, emptyState, weekKey, COLORS } from './model.js';
+import { apply, emptyState, weekKey, COLORS, POT_GOAL, POT_BONUS, POT_FIRST, potWeek, potTotal } from './model.js';
 
 // ---------- Hilfen ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -45,6 +45,10 @@ const ui = {
   calMonth: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(),
   calSel: today(),
   freshSlot: '',
+  potOffset: 0,
+  potRank: 'week',
+  uploading: 0,
+  freshImg: new Set(),
   sheetOpen: false,
 };
 
@@ -728,6 +732,176 @@ function openManageSheet() {
   });
 }
 
+// ---------- Pot: Bilder ----------
+const imgUrl = (id, thumb) => `/api/pot/${id}${thumb ? '/thumb' : ''}.jpg`;
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ img, url });
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Bild konnte nicht gelesen werden')); };
+    img.src = url;
+  });
+}
+function toJpeg(img, max, quality) {
+  const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, 0, 0, w, h);
+  return new Promise((resolve) => c.toBlob((b) => resolve({ blob: b, w, h }), 'image/jpeg', quality));
+}
+async function uploadFile(file) {
+  const { img, url } = await loadImage(file);
+  try {
+    const full = await toJpeg(img, 1600, 0.78);   // ca. 150–300 KB
+    const thumb = await toJpeg(img, 360, 0.66);   // ca. 15–25 KB
+    const res = await fetch('/api/pot', {
+      method: 'POST',
+      headers: { 'x-tafel-pin': pin, 'x-tafel-person': me.id, 'x-thumb-len': String(thumb.blob.size), 'x-w': String(full.w), 'x-h': String(full.h), 'content-type': 'application/octet-stream' },
+      body: new Blob([thumb.blob, full.blob]),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);
+    ui.freshImg.add(data.id);
+    return data.id;
+  } finally { URL.revokeObjectURL(url); }
+}
+$('#potFile').addEventListener('change', async (e) => {
+  const files = [...e.target.files].filter((f) => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
+  e.target.value = '';
+  if (!files.length) return;
+  if (!connected) { toast('Offline – Bilder gehen nur mit Verbindung'); return; }
+  ui.uploading += files.length; render();
+  let ok = 0;
+  for (const f of files) {
+    try { await uploadFile(f); ok++; vibrate([10, 40, 20]); } catch (err) { toast(err.message); }
+    ui.uploading--; render();
+  }
+  if (ok) toast(ok === 1 ? 'Bild ist im Pot 🎯' : `${ok} Bilder sind im Pot 🎯`);
+});
+
+function renderPot() {
+  if (!me) return;
+  const w = weekInfo(ui.potOffset);
+  const isNow = ui.potOffset === 0;
+  const pot = S.pot || [];
+  const mine = pot.filter((x) => x.by === me.id && x.week === w.key).sort((a, b) => a.at - b.at);
+  const weekRank = potWeek(S, w.key);
+  const myRank = weekRank.findIndex((r) => r.id === me.id) + 1;
+  const myRow = weekRank.find((r) => r.id === me.id);
+  const frames = [];
+  for (let i = 0; i < POT_GOAL; i++) {
+    const img = mine[i];
+    if (img) frames.push(`<button class="frame ${ui.freshImg.has(img.id) ? 'new' : ''}" data-img="${img.id}"><img src="${imgUrl(img.id, true)}" alt="" loading="lazy"></button>`);
+    else if (isNow && i - mine.length < ui.uploading) frames.push('<div class="frame up"></div>');
+    else frames.push(`<button class="frame empty ${isNow ? 'can' : ''}" ${isNow ? 'data-act="pick"' : 'disabled'}>${isNow ? '+' : '·'}</button>`);
+  }
+  ui.freshImg.clear();
+  const extra = mine.length > POT_GOAL ? `<p class="pot-rules">+ ${mine.length - POT_GOAL} weitere Bilder (zählen für die Galerie, nicht für Punkte)</p>` : '';
+  const status = myRow?.full ? (myRow.first ? 'Erste:r! 👑' : 'Woche voll ✓') : isNow ? `noch ${POT_GOAL - mine.length}` : 'nicht voll';
+
+  let rankHtml;
+  if (ui.potRank === 'week') {
+    rankHtml = weekRank.map((r, i) => {
+      const p = person(r.id); if (!p) return '';
+      const pips = Array.from({ length: POT_GOAL }, (_, k) => `<i class="pip ${k < r.count ? 'on' : ''}" style="--c:${p.color}"></i>`).join('');
+      return `<div class="rank r${i + 1}"><span class="rank-no">${i + 1}</span><span class="avatar sm" style="--c:${p.color}">${esc(initial(p.name))}</span>
+        <span><div class="rank-name">${esc(p.name)}${r.first ? '<span class="crown">👑</span>' : ''}</div><div class="rank-sub">${pips}<span style="margin-left:6px">${r.count}/${POT_GOAL}</span></div></span>
+        <span class="rank-pts">${r.points}<small>PUNKTE</small></span></div>`;
+    }).join('');
+  } else {
+    rankHtml = potTotal(S).map((r, i) => {
+      const p = person(r.id); if (!p) return '';
+      return `<div class="rank r${i + 1}"><span class="rank-no">${i + 1}</span><span class="avatar sm" style="--c:${p.color}">${esc(initial(p.name))}</span>
+        <span><div class="rank-name">${esc(p.name)}</div><div class="rank-sub">${r.images} Bilder · ${r.fullWeeks} volle Woche${r.fullWeeks === 1 ? "" : "n"}${r.wins ? ` · ${r.wins}× 👑` : ''}</div></span>
+        <span class="rank-pts">${r.points}<small>PUNKTE</small></span></div>`;
+    }).join('');
+  }
+
+  const all = pot.filter((x) => x.week === w.key).sort((a, b) => b.at - a.at);
+  const gallery = all.map((x) => `<button data-img="${x.id}"><img src="${imgUrl(x.id, true)}" alt="" loading="lazy"><i style="--c:${colorOf(x.by)}">${esc(initial(nameOf(x.by)))}</i></button>`).join('');
+
+  $('#potView').innerHTML = `<div class="weeknav">
+      <button data-potweek="-1" aria-label="Vorige Woche">‹</button>
+      <div class="weeknav-mid"><b>POT · KW ${w.num}</b><span class="${isNow ? 'now' : ''}">${isNow ? 'DIESE WOCHE · ' : ''}${w.range}</span></div>
+      <button data-potweek="1" aria-label="Nächste Woche" ${isNow ? 'disabled style="opacity:.3"' : ''}>›</button>
+    </div>
+    <div class="pot-hero">
+      <div class="pot-top"><div class="pot-count">${Math.min(mine.length, POT_GOAL)}/${POT_GOAL}<small>MEINE BILDER</small></div>
+        <div class="pot-status">${myRank ? `Platz ${myRank}` : ''}<b>${status}</b></div></div>
+      <div class="film">${frames.join('')}</div>
+      ${extra}
+      ${isNow ? `<button class="btn btn-amber pot-btn" data-act="pick">${ui.uploading ? `Lädt hoch … (${ui.uploading})` : '📷 Bild in den Pot werfen'}</button>` : ''}
+      <p class="pot-rules">Jede:r wirft pro Woche ${POT_GOAL} Bilder in den Pot. 1 Punkt pro Bild (max. ${POT_GOAL}), +${POT_BONUS} für eine volle Woche, +${POT_FIRST} 👑 für die erste Person, die voll ist.</p>
+    </div>
+    <div class="chips" style="margin-top:22px">
+      <button class="chip ${ui.potRank === 'week' ? 'on' : ''}" data-rank="week">Rangliste KW ${w.num}</button>
+      <button class="chip ${ui.potRank === 'total' ? 'on' : ''}" data-rank="total">Gesamt</button>
+    </div>
+    <div class="board">${rankHtml || '<div class="empty">Noch niemand an Bord.</div>'}</div>
+    <div class="h-sec" style="margin-top:26px">Im Pot <small>${all.length} BILDER · KW ${w.num}</small></div>
+    ${gallery ? `<div class="gallery">${gallery}</div>` : '<div class="board"><div class="empty"><strong>Leerer Pot</strong>Diese Woche hat noch niemand ein Bild eingeworfen.</div></div>'}`;
+}
+
+$('#potView').addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-potweek]');
+  if (nav) { ui.potOffset = Math.min(0, ui.potOffset + Number(nav.dataset.potweek)); render(); return; }
+  const rk = e.target.closest('[data-rank]');
+  if (rk) { ui.potRank = rk.dataset.rank; render(); return; }
+  if (e.target.closest('[data-act="pick"]')) { $('#potFile').click(); return; }
+  const im = e.target.closest('[data-img]');
+  if (im) {
+    const w = weekInfo(ui.potOffset).key;
+    const inFilm = !!im.closest('.film');
+    const list = (S.pot || []).filter((x) => x.week === w && (!inFilm || x.by === me.id)).sort((a, b) => inFilm ? a.at - b.at : b.at - a.at);
+    openViewer(list.map((x) => x.id), im.dataset.img);
+  }
+});
+
+// Vollbild-Betrachter
+let viewerList = []; let viewerIdx = 0;
+function openViewer(list, id) {
+  viewerList = list; viewerIdx = Math.max(0, list.indexOf(id));
+  $('#viewer').hidden = false; document.body.style.overflow = 'hidden';
+  showViewer();
+}
+function showViewer() {
+  const id = viewerList[viewerIdx];
+  const x = (S.pot || []).find((y) => y.id === id);
+  if (!x) { closeViewer(); return; }
+  $('#viewerImg').src = imgUrl(id, false);
+  const d = new Date(x.at);
+  $('#viewerBar').innerHTML = `<span class="avatar sm" style="--c:${colorOf(x.by)}">${esc(initial(nameOf(x.by)))}</span>
+    <span class="grow"><div class="rank-name">${esc(nameOf(x.by))}</div><div class="rank-sub">${DOW[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}. · ${hm(x.at)}${x.caption ? ' · ' + esc(x.caption) : ''} · ${viewerIdx + 1}/${viewerList.length}</div></span>
+    ${x.by === me?.id ? '<button class="btn btn-danger" data-vact="del">Löschen</button>' : ''}
+    <button class="btn" data-vact="close">Schliessen</button>`;
+  $('#viewer .prev').hidden = viewerIdx <= 0;
+  $('#viewer .next').hidden = viewerIdx >= viewerList.length - 1;
+}
+function closeViewer() { $('#viewer').hidden = true; $('#viewerImg').removeAttribute('src'); document.body.style.overflow = ''; render(); }
+$('#viewer').addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-v]');
+  if (nav) { viewerIdx = Math.min(viewerList.length - 1, Math.max(0, viewerIdx + Number(nav.dataset.v))); showViewer(); return; }
+  const act = e.target.closest('[data-vact]')?.dataset.vact;
+  if (act === 'close' || e.target.id === 'viewerImg' || e.target.id === 'viewer') { closeViewer(); return; }
+  if (act === 'del' && confirm('Bild aus dem Pot nehmen? Es zählt dann nicht mehr.')) {
+    dispatch({ type: 'pot.delete', id: viewerList[viewerIdx] });
+    viewerList.splice(viewerIdx, 1);
+    if (!viewerList.length) closeViewer(); else { viewerIdx = Math.min(viewerIdx, viewerList.length - 1); showViewer(); }
+  }
+});
+let touchX = null;
+$('#viewer').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+$('#viewer').addEventListener('touchend', (e) => {
+  if (touchX == null) return;
+  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if (Math.abs(dx) > 50) { viewerIdx = Math.min(viewerList.length - 1, Math.max(0, viewerIdx + (dx < 0 ? 1 : -1))); showViewer(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#viewer').hidden) closeViewer(); });
+
 // ---------- Laufschrift & Badges ----------
 let lastTicker = '';
 function renderTicker() {
@@ -755,6 +929,8 @@ function renderBadges() {
   const dow = new Date().getDay();
   // Erinnerung an offene Wochenpflichten ab Donnerstag
   $('#badgeWeek').textContent = S.duties.length && missing && (dow >= 4 || dow === 0) ? missing : '';
+  const potMissing = Math.max(0, POT_GOAL - (S.pot || []).filter((x) => x.by === me.id && x.week === w).length);
+  $('#badgePot').textContent = potMissing && (dow >= 4 || dow === 0) ? potMissing : '';
 }
 
 // ---------- Rendern ----------
@@ -766,6 +942,7 @@ function render() {
   else if (ui.tab === 'week') renderWeek();
   else if (ui.tab === 'cal') renderCal();
   else if (ui.tab === 'crew') renderCrew();
+  else if (ui.tab === 'pot') renderPot();
 }
 
 // ---------- Start ----------

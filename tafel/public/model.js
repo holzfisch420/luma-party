@@ -4,7 +4,7 @@
 export const COLORS = ['#ffb000', '#ff4d2e', '#2ee6a6', '#4da3ff', '#c77dff', '#ff6fb5', '#e8e8e0', '#9be22e'];
 
 export function emptyState() {
-  return { rev: 0, people: [], todos: [], duties: [], checks: {}, events: [], log: [] };
+  return { rev: 0, people: [], todos: [], duties: [], checks: {}, events: [], log: [], pot: [] };
 }
 
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -180,6 +180,64 @@ export function apply(state, op) {
       addLog(state, op, `${who} hat den Termin „${e.title}“ gestrichen`);
       return true;
     }
+
+    // Pot: Bilder. pot.add kommt nur vom Server (nach dem Hochladen), nie direkt vom Handy.
+    case 'pot.add': {
+      if (!isId(op.id) || !/^\d{4}-W\d{2}$/.test(op.week || '')) return false;
+      state.pot ||= [];
+      if (state.pot.some((x) => x.id === op.id)) return false;
+      state.pot.push({ id: op.id, by: op.by || '', week: op.week, at, w: op.w | 0, h: op.h | 0, caption: str(op.caption, 80) });
+      const n = state.pot.filter((x) => x.by === op.by && x.week === op.week).length;
+      addLog(state, op, n === POT_GOAL ? `${who} hat die ${POT_GOAL} Bilder voll 🎯` : `${who} hat ein Bild in den Pot geworfen (${n}/${POT_GOAL})`);
+      return true;
+    }
+    case 'pot.delete': {
+      const img = (state.pot || []).find((x) => x.id === op.id);
+      if (!img || img.by !== op.by) return false; // nur eigene Bilder
+      state.pot = state.pot.filter((x) => x.id !== op.id);
+      addLog(state, op, `${who} hat ein Bild aus dem Pot genommen`);
+      return true;
+    }
   }
   return false;
+}
+
+// ---------- Pot-Rangliste ----------
+export const POT_GOAL = 5;     // Bilder pro Person und Woche
+export const POT_BONUS = 3;    // Bonuspunkte für eine volle Woche
+export const POT_FIRST = 2;    // Extra für die erste Person, die voll ist
+
+/** Rangliste einer Woche: sortiert nach Anzahl, bei Gleichstand wer früher dran war. */
+export function potWeek(state, week) {
+  const rows = new Map();
+  for (const p of state.people) rows.set(p.id, { id: p.id, count: 0, reachedAt: Infinity });
+  const imgs = (state.pot || []).filter((x) => x.week === week).sort((a, b) => a.at - b.at);
+  for (const img of imgs) {
+    const r = rows.get(img.by);
+    if (!r) continue;
+    r.count++;
+    if (r.count <= POT_GOAL) r.reachedAt = img.at;
+  }
+  const list = [...rows.values()].sort((a, b) => Math.min(b.count, POT_GOAL) - Math.min(a.count, POT_GOAL) || a.reachedAt - b.reachedAt || b.count - a.count);
+  const firstFull = list.find((r) => r.count >= POT_GOAL);
+  for (const r of list) {
+    r.full = r.count >= POT_GOAL;
+    r.points = Math.min(r.count, POT_GOAL) + (r.full ? POT_BONUS : 0) + (firstFull && r === firstFull ? POT_FIRST : 0);
+    r.first = firstFull === r;
+  }
+  return list;
+}
+
+/** Gesamtrangliste über alle Wochen. */
+export function potTotal(state) {
+  const weeks = [...new Set((state.pot || []).map((x) => x.week))];
+  const tot = new Map(state.people.map((p) => [p.id, { id: p.id, points: 0, images: 0, fullWeeks: 0, wins: 0 }]));
+  for (const w of weeks) {
+    for (const r of potWeek(state, w)) {
+      const t = tot.get(r.id);
+      if (!t) continue;
+      t.points += r.points; t.images += r.count; if (r.full) t.fullWeeks++; if (r.first) t.wins++;
+    }
+  }
+  return [...tot.values()].sort((a, b) => b.points - a.points || b.fullWeeks - a.fullWeeks || b.images - a.images);
 }

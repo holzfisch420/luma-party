@@ -51,6 +51,11 @@
       <div id="weekView"></div>
     </section>
 
+    <section class="view" data-view="pot" hidden>
+      <div id="potView"></div>
+      <input type="file" id="potFile" accept="image/*" multiple hidden>
+    </section>
+
     <section class="view" data-view="cal" hidden>
       <div id="calView"></div>
     </section>
@@ -63,6 +68,7 @@
   <nav class="tabs" id="tabs">
     <button data-tab="todos" class="on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Abfahrt</span><b class="badge" id="badgeTodos"></b></button>
     <button data-tab="week"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.5"/><circle cx="9" cy="9" r="1.6"/><circle cx="15" cy="9" r="1.6"/><circle cx="9" cy="15" r="1.6"/><path d="M13.5 15l1.2 1.2 2.3-2.4"/></svg><span>Woche</span><b class="badge" id="badgeWeek"></b></button>
+    <button data-tab="pot"><svg viewBox="0 0 24 24"><path d="M4.5 9h15l-1.6 10.2a1.5 1.5 0 01-1.5 1.3H7.6a1.5 1.5 0 01-1.5-1.3z"/><path d="M3.5 9h17"/><rect x="8.5" y="2.8" width="7" height="5" rx=".8" transform="rotate(-8 12 5.3)"/></svg><span>Pot</span><b class="badge" id="badgePot"></b></button>
     <button data-tab="cal"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Fahrplan</span></button>
     <button data-tab="crew"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M15.5 6.2a3 3 0 010 5.6M17.5 14.5c1.6.7 2.6 2.3 3 4.5"/></svg><span>Crew</span></button>
   </nav>
@@ -84,7 +90,7 @@
       <p class="ticket-text">Eine Tafel für alle: Aufgaben, Wochenpflichten und Termine – live auf jedem Handy.</p>
       <label class="field" id="pinField" hidden>
         <span>Zugangscode</span>
-        <input name="pin" inputmode="numeric" autocomplete="off" placeholder="vom Team erhalten">
+        <input name="pin" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="vom Team erhalten (Zahlen oder Buchstaben)">
       </label>
       <label class="field">
         <span>Dein Name</span>
@@ -96,6 +102,14 @@
       <div class="ticket-perf" aria-hidden="true"></div>
       <div class="ticket-foot"><span>GÜLTIG</span><span id="gateDate"></span></div>
     </form>
+  </div>
+
+  <!-- Bildbetrachter -->
+  <div class="viewer" id="viewer" hidden>
+    <img id="viewerImg" alt="">
+    <div class="viewer-bar" id="viewerBar"></div>
+    <button class="viewer-nav prev" data-v="-1" aria-label="Vorheriges Bild">‹</button>
+    <button class="viewer-nav next" data-v="1" aria-label="Nächstes Bild">›</button>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
