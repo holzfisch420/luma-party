@@ -23,3 +23,25 @@ services:
       # (Einstellungen → API). Ohne ihn zeigt das Spiel gezeichnete Karten.
       - key: TMDB_API_KEY
         sync: false
+
+  # Tafel – gemeinsame Team-To-do-Liste mit Stempelkarte und Kalender (Ordner tafel/)
+  - type: web
+    name: tafel
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: tafel
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Gleiche kostenlose PostgreSQL-Datenbank wie oben möglich (eigene Tabelle tafel_boards).
+      # Ohne sie geht die Tafel bei jedem Neustart verloren!
+      - key: DATABASE_URL
+        sync: false
+      # Optional: Zugangscode, den alle beim ersten Öffnen eingeben (z. B. 4-stellige Zahl).
+      - key: TAFEL_PIN
+        sync: false
