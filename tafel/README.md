@@ -12,6 +12,7 @@ Design: eine Bahnhofs-Abfahrtstafel (Fallblatt-Uhr, Laufschrift, Gleise) trifft 
 | **Abfahrt** | Aufgaben: schnell eintragen, abhaken (mit Rückgängig), bearbeiten, zuteilen („Gleis“), Fälligkeit, „eilig“. Filter Offen / Meine / Eilig / Erledigt. Verspätete Aufgaben werden rot. |
 | **Woche** | Stempelkarte: Wochenpflichten, die *jede Person* erledigen muss (auch mehrmals pro Woche, z. B. „Küchendienst 2×“). Antippen = stempeln. Team-Übersicht mit Fortschritt und was noch fehlt. Wochen vor/zurück. |
 | **Fahrplan** | Monatskalender mit Terminen (Balken) und fälligen Aufgaben (Punkte), Tagesansicht, nächste Termine. Tag zweimal antippen = neuer Termin. |
+| **Pot** | Jede Person wirft pro Woche 5 Bilder in den Pot. Rangliste pro Woche und gesamt: 1 Punkt pro Bild (max. 5), +3 für eine volle Woche, +2 👑 für die erste Person, die voll ist. Galerie mit Vollbild-Ansicht; eigene Bilder lassen sich löschen. |
 | **Crew** | Eigenes Profil (Name, Farbe), eigene Zahlen, Team-Liste, Einladen-Link, Verlauf („Durchsagen“: wer hat wann was gemacht). |
 
 Kurzbefehle im Eingabefeld: `Offerte senden ! @Lia morgen` → eilig, Lia zugeteilt, fällig morgen.
@@ -30,6 +31,13 @@ Der Dienst `tafel` steht in der `render.yaml` im Hauptordner.
 4. Adresse `https://tafel-xxxx.onrender.com` an die Kolleg:innen schicken.
 
 Hinweis: Im kostenlosen Tarif schläft der Server nach 15 Minuten ohne Besuch ein; das erste Öffnen danach dauert ~30–50 Sekunden.
+
+## Bilder (Pot) – Speicherplatz
+
+Bilder werden auf dem Handy verkleinert (max. 1600 px, ca. 150–300 KB, plus Vorschaubild ~20 KB)
+und in PostgreSQL gespeichert (Tabelle `tafel_images`). Faustregel: **8 Personen × 5 Bilder × 52 Wochen ≈ 2000 Bilder ≈ 0,4–0,6 GB pro Jahr.**
+Der Speicher steckt in `server.mjs` (`putImage`/`getImage`/`delImage`) und lässt sich gegen einen Objektspeicher
+(z. B. Cloudflare R2) austauschen, ohne die App zu ändern.
 
 ## Aufs iPhone
 

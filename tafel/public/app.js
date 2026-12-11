@@ -1,4 +1,4 @@
-import { apply, emptyState, weekKey, COLORS } from './model.js';
+import { apply, emptyState, weekKey, COLORS, POT_GOAL, POT_BONUS, POT_FIRST, potWeek, potTotal } from './model.js';
 
 // ---------- Hilfen ----------
 const $ = (s, el = document) => el.querySelector(s);
@@ -9,7 +9,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const parseYmd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const DOW = ['SO', 'MO', 'DI', 'MI', 'DO', 'FR', 'SA'];
+const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const MON_SHORT = ['JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ'];
 const today = () => ymd(new Date());
@@ -32,6 +32,9 @@ function hm(ts) { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.g
 const LS = window.localStorage;
 const load = (k, f) => { try { return JSON.parse(LS.getItem(k)) ?? f; } catch { return f; } };
 let me = load('tafel.me', null);
+// Farben aus dem ersten (dunklen) Design auf die neue Palette umstellen
+const OLD_COLORS = ['#ffb000', '#ff4d2e', '#2ee6a6', '#4da3ff', '#c77dff', '#ff6fb5', '#e8e8e0', '#9be22e'];
+if (me && !COLORS.includes(me.color)) { me.color = COLORS[Math.max(0, OLD_COLORS.indexOf(me.color))]; LS.setItem('tafel.me', JSON.stringify(me)); }
 let pin = LS.getItem('tafel.pin') || '';
 let serverState = load('tafel.cache', null);
 let pending = load('tafel.pending', []);
@@ -45,6 +48,10 @@ const ui = {
   calMonth: (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(),
   calSel: today(),
   freshSlot: '',
+  potOffset: 0,
+  potRank: 'week',
+  uploading: 0,
+  freshImg: new Set(),
   sheetOpen: false,
 };
 
@@ -54,7 +61,7 @@ function recompute() {
 }
 const person = (id) => S.people.find((p) => p.id === id);
 const nameOf = (id) => person(id)?.name || 'Jemand';
-const colorOf = (id) => person(id)?.color || '#5b584d';
+const colorOf = (id) => person(id)?.color || '#b9b3d6';
 
 function dispatch(op) {
   if (!me) return;
@@ -234,9 +241,9 @@ function dueInfo(t) {
   const d = parseYmd(t.due);
   const small = `${DOW[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
   let big = small.slice(3);
-  if (n === 0) big = 'HEUTE'; else if (n === 1) big = 'MORGEN'; else if (n === -1) big = 'GESTERN';
+  if (n === 0) big = 'Heute'; else if (n === 1) big = 'Morgen'; else if (n === -1) big = 'Gestern';
   else if (n > 1 && n < 7) big = DOW[d.getDay()];
-  return { big, small: n >= -1 && n <= 1 ? small : n > 1 && n < 7 ? small.slice(3) : `${n < 0 ? 'seit ' + -n + ' T.' : 'in ' + n + ' T.'}`, cls: !t.done && n < 0 ? 'late' : '' };
+  return { big, small: n >= -1 && n <= 1 ? small : n > 1 && n < 7 ? small.slice(3) : `${n < 0 ? 'seit ' + -n + ' Tagen' : 'in ' + n + ' Tagen'}`, cls: !t.done && n < 0 ? 'late' : '' };
 }
 function sortTodos(list) {
   const rank = (t) => (t.urgent ? 0 : 1);
@@ -265,10 +272,10 @@ function renderTodos() {
   const board = $('#todoBoard');
   if (!list.length) {
     const msgs = {
-      open: ['Freie Fahrt', 'Keine offenen Aufgaben. Oben etwas eintragen.'],
-      mine: ['Nichts auf deinem Gleis', 'Dir ist gerade nichts zugeteilt.'],
-      urgent: ['Alles pünktlich', 'Nichts Eiliges, nichts Verspätetes.'],
-      done: ['Noch nichts erledigt', 'Erledigte Aufgaben landen hier.'],
+      open: ['Alles erledigt! 🎉', 'Nichts offen. Oben einfach was Neues eintippen.'],
+      mine: ['Chill-Modus 😎', 'Dir ist gerade nichts zugeteilt.'],
+      urgent: ['Alles easy 🌈', 'Nichts Eiliges, nichts zu spät.'],
+      done: ['Noch nichts abgehakt', 'Erledigte Aufgaben landen hier. ✅'],
     }[ui.filter];
     board.innerHTML = `<div class="board"><div class="empty"><strong>${msgs[0]}</strong>${msgs[1]}</div></div>`;
     return;
@@ -279,16 +286,16 @@ function renderTodos() {
     seenRows.add(key);
     const d = dueInfo(t);
     const a = person(t.assignee);
-    let pill = '<span class="pill">OFFEN</span>';
-    if (t.done) pill = '<span class="pill ok">ERLEDIGT</span>';
-    else if (t.urgent) pill = '<span class="pill urgent">EILIG</span>';
-    else if (d.cls === 'late') pill = '<span class="pill late">VERSPÄTET</span>';
+    let pill = '<span class="pill">offen</span>';
+    if (t.done) pill = '<span class="pill ok">erledigt ✓</span>';
+    else if (t.urgent) pill = '<span class="pill urgent">eilig 🔥</span>';
+    else if (d.cls === 'late') pill = '<span class="pill late">zu spät ⏰</span>';
     const meta = t.done ? `✓ ${esc(nameOf(t.doneBy))} · ${ago(t.doneAt)}` : `${t.note ? '✎ ' + esc(t.note.slice(0, 40)) + (t.note.length > 40 ? '…' : '') + ' · ' : ''}von ${esc(nameOf(t.createdBy))}`;
     return `<div class="row ${t.done ? 'done' : ''} ${isNew ? 'new' : ''}" data-id="${t.id}" style="--assignee:${a ? a.color : 'transparent'}">
       <button class="check" data-act="toggle" aria-label="${t.done ? 'Wieder öffnen' : 'Erledigt'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></button>
       <div class="due ${d.cls}">${d.big}<small>${d.small}</small></div>
       <button class="dest" data-act="edit"><div class="dest-title">${esc(t.title)}</div><div class="dest-meta">${meta}</div></button>
-      <div class="status">${a ? `<span class="gleis" style="--c:${a.color}">${esc(initial(a.name))}</span>` : '<span class="gleis all">ALLE</span>'}${pill}</div>
+      <div class="status">${a ? `<span class="gleis" style="--c:${a.color}">${esc(initial(a.name))}</span>` : '<span class="gleis all">alle</span>'}${pill}</div>
     </div>`;
   }).join('');
   boardPrimed = true;
@@ -441,7 +448,7 @@ function renderWeek() {
       <button data-week="1" aria-label="Nächste Woche">›</button>
     </div>`;
   if (!S.duties.length) {
-    $('#weekView').innerHTML = `${head}<div class="board"><div class="empty"><strong>Leere Karte</strong>Legt fest, was jede Person pro Woche erledigt haben muss –<br>z. B. „Stunden eintragen“, „Küche aufräumen“, „Wochenbericht“.<br><br><button class="btn btn-amber" data-act="duties">Wochenpflichten festlegen</button></div></div>`;
+    $('#weekView').innerHTML = `${head}<div class="board"><div class="empty"><strong>Noch leer ✍️</strong>Legt fest, was jede Person pro Woche erledigt haben muss –<br>z. B. „Stunden eintragen“, „Küche aufräumen“, „Wochenbericht“.<br><br><button class="btn btn-amber" data-act="duties">Wochenpflichten festlegen</button></div></div>`;
     return;
   }
   const wk = S.checks[w.key] || {};
@@ -452,7 +459,7 @@ function renderWeek() {
       const on = i < c;
       const fresh = on && ui.freshSlot === `${w.key}:${d.id}:${pid}:${i}`;
       const r = ((di * 7 + i * 13) % 30) - 18;
-      return `<button class="slot ${on ? 'on' : ''} ${fresh ? 'fresh' : ''}" data-duty="${d.id}" data-i="${i}" aria-label="${esc(d.title)} ${i + 1}">${on ? `<span class="ink" style="--r:${r}deg"><span>KW${w.num}</span>✓</span>` : ''}</button>`;
+      return `<button class="slot ${on ? 'on' : ''} ${fresh ? 'fresh' : ''}" data-duty="${d.id}" data-i="${i}" aria-label="${esc(d.title)} ${i + 1}">${on ? `<span class="ink" style="--r:${r}deg;--sticker:${p?.color || '#7c5cff'}">✓</span>` : ''}</button>`;
     }).join('');
     return `<div class="duty"><div class="duty-name">${esc(d.title)}<small>${d.times > 1 ? `${d.times}× pro Woche · ${c}/${d.times}` : '1× pro Woche'}</small></div><div class="slots">${slots}</div></div>`;
   }).join('');
@@ -473,7 +480,7 @@ function renderWeek() {
       </div>
       ${duties}
     </div>
-    <div class="h-sec" style="margin-top:28px">Team <small>TIPPEN = KARTE ÖFFNEN</small></div>
+    <div class="h-sec" style="margin-top:28px">Team <small>Antippen = Karte ansehen</small></div>
     <div class="team">${team}</div>
     <div class="done-bar"><span class="label">${S.duties.length} Wochenpflichten</span><button class="link" data-act="duties">Pflichten bearbeiten</button></div>`;
   ui.freshSlot = '';
@@ -561,24 +568,24 @@ function renderCal() {
   const sel = parseYmd(ui.calSel);
   const items = [
     ...(evBy[ui.calSel] || []).sort((a, b) => (a.time || '99').localeCompare(b.time || '99')).map((e) =>
-      `<button class="slot-row" data-event="${e.id}"><span class="slot-time">${e.time || 'GANZT.'}</span><span><div class="slot-title">${esc(e.title)}</div>${e.note ? `<div class="slot-note">${esc(e.note)}</div>` : ''}</span><span class="label">${esc(initial(nameOf(e.createdBy)))}</span></button>`),
+      `<button class="slot-row" data-event="${e.id}"><span class="slot-time">${e.time || 'ganzt.'}</span><span><div class="slot-title">${esc(e.title)}</div>${e.note ? `<div class="slot-note">${esc(e.note)}</div>` : ''}</span><span class="label">${esc(initial(nameOf(e.createdBy)))}</span></button>`),
     ...(tdBy[ui.calSel] || []).map((t) =>
-      `<button class="slot-row" data-todo="${t.id}"><span class="slot-time task">AUFGABE</span><span><div class="slot-title">${esc(t.title)}</div><div class="slot-note">${t.assignee ? esc(nameOf(t.assignee)) : 'Alle'}</div></span><span class="gleis" style="--c:${colorOf(t.assignee)}">${t.assignee ? esc(initial(nameOf(t.assignee))) : '·'}</span></button>`),
+      `<button class="slot-row" data-todo="${t.id}"><span class="slot-time task">TO-DO</span><span><div class="slot-title">${esc(t.title)}</div><div class="slot-note">${t.assignee ? esc(nameOf(t.assignee)) : 'Alle'}</div></span>${t.assignee ? `<span class="gleis" style="--c:${colorOf(t.assignee)}">${esc(initial(nameOf(t.assignee)))}</span>` : '<span class="gleis all">alle</span>'}</button>`),
   ].join('');
 
   const upcoming = S.events.filter((e) => e.date >= t0).sort((a, b) => (a.date + (a.time || '99')).localeCompare(b.date + (b.time || '99'))).slice(0, 6);
   const upHtml = upcoming.map((e) => {
     const d = parseYmd(e.date); const n = dayDiff(e.date);
-    const when = n === 0 ? 'HEUTE' : n === 1 ? 'MORGEN' : `${DOW[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
+    const when = n === 0 ? 'Heute' : n === 1 ? 'Morgen' : `${DOW[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
     return `<button class="slot-row" data-event="${e.id}"><span class="slot-time">${e.time || '—'}</span><span><div class="slot-title">${esc(e.title)}</div><div class="slot-note">${when}</div></span><span class="label">${n > 1 ? `in ${n} T.` : ''}</span></button>`;
   }).join('');
 
   $('#calView').innerHTML = `<div class="cal-head"><b>${MONTHS[m.getMonth()]}<small>${m.getFullYear()}</small></b>
-      <div class="nav"><button data-month="-1" aria-label="Voriger Monat">‹</button><button data-month="0">HEUTE</button><button data-month="1" aria-label="Nächster Monat">›</button></div></div>
+      <div class="nav"><button data-month="-1" aria-label="Voriger Monat">‹</button><button data-month="0">Heute</button><button data-month="1" aria-label="Nächster Monat">›</button></div></div>
     <div class="grid7">${['MO', 'DI', 'MI', 'DO', 'FR', 'SA', 'SO'].map((d) => `<div class="dow">${d}</div>`).join('')}${cells}</div>
     <div class="agenda">
       <div class="agenda-head"><b>${DOW[sel.getDay()]} ${sel.getDate()}. ${MONTHS[sel.getMonth()]}</b><button class="link" data-act="addEvent">+ Termin</button></div>
-      ${items || '<div class="board"><div class="empty" style="padding:22px">Keine Abfahrten an diesem Tag.</div></div>'}
+      ${items || '<div class="board"><div class="empty" style="padding:22px">Nichts los an diesem Tag 🌤️</div></div>'}
     </div>
     ${upHtml ? `<div class="upcoming"><div class="h-sec">Nächste Termine</div>${upHtml}</div>` : ''}`;
 }
@@ -663,11 +670,11 @@ function renderCrew() {
   $('#crewView').innerHTML = `
     <div class="me-card">
       <span class="avatar" style="--c:${me.color}">${esc(initial(me.name))}</span>
-      <div><div class="label">Fahrgast</div><div class="me-name">${esc(me.name)}</div></div>
+      <div><div class="label">Das bist du 👋</div><div class="me-name">${esc(me.name)}</div></div>
       <button class="link" data-act="profile">Ändern</button>
     </div>
     <div class="stats">
-      <div class="stat"><b>${mineOpen}</b><span>auf meinem Gleis</span></div>
+      <div class="stat"><b>${mineOpen}</b><span>für mich offen</span></div>
       <div class="stat"><b>${doneWeek}</b><span>erledigt (Woche)</span></div>
       <div class="stat"><b>${pr.pct}%</b><span>Stempelkarte</span></div>
     </div>
@@ -675,7 +682,7 @@ function renderCrew() {
     <div class="people">${S.people.map((p) => `<span class="person"><span class="avatar" style="--c:${p.color}">${esc(initial(p.name))}</span><span class="person-name">${esc(p.name)}</span></span>`).join('')}</div>
     <div class="done-bar"><button class="link" data-act="invite">Kolleg:innen einladen</button><button class="link" data-act="manage">Crew verwalten</button></div>
     ${isIOS && !standalone ? '<div class="hint"><b>Aufs iPhone holen:</b> In Safari unten auf <b>Teilen</b> tippen → <b>„Zum Home-Bildschirm“</b>. Dann startet die Tafel wie eine App, ohne Adressleiste.</div>' : ''}
-    <div class="h-sec" style="margin-top:26px">Durchsagen <small>LETZTE AKTIVITÄT</small></div>
+    <div class="h-sec" style="margin-top:26px">Was so lief <small>Verlauf</small></div>
     <div class="log">${groups.map((g) => `<div class="log-day">${g.label}</div>${g.items.map((l) =>
       `<div class="log-item"><time>${hm(l.at)}</time><i style="--c:${colorOf(l.by)}"></i><span>${esc(l.text)}</span></div>`).join('')}`).join('') || '<div class="empty">Noch keine Durchsagen.</div>'}</div>`;
 }
@@ -728,6 +735,176 @@ function openManageSheet() {
   });
 }
 
+// ---------- Pot: Bilder ----------
+const imgUrl = (id, thumb) => `/api/pot/${id}${thumb ? '/thumb' : ''}.jpg`;
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ img, url });
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Bild konnte nicht gelesen werden')); };
+    img.src = url;
+  });
+}
+function toJpeg(img, max, quality) {
+  const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(1, Math.round(img.naturalWidth * scale));
+  const h = Math.max(1, Math.round(img.naturalHeight * scale));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, 0, 0, w, h);
+  return new Promise((resolve) => c.toBlob((b) => resolve({ blob: b, w, h }), 'image/jpeg', quality));
+}
+async function uploadFile(file) {
+  const { img, url } = await loadImage(file);
+  try {
+    const full = await toJpeg(img, 1600, 0.78);   // ca. 150–300 KB
+    const thumb = await toJpeg(img, 360, 0.66);   // ca. 15–25 KB
+    const res = await fetch('/api/pot', {
+      method: 'POST',
+      headers: { 'x-tafel-pin': pin, 'x-tafel-person': me.id, 'x-thumb-len': String(thumb.blob.size), 'x-w': String(full.w), 'x-h': String(full.h), 'content-type': 'application/octet-stream' },
+      body: new Blob([thumb.blob, full.blob]),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);
+    ui.freshImg.add(data.id);
+    return data.id;
+  } finally { URL.revokeObjectURL(url); }
+}
+$('#potFile').addEventListener('change', async (e) => {
+  const files = [...e.target.files].filter((f) => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
+  e.target.value = '';
+  if (!files.length) return;
+  if (!connected) { toast('Offline – Bilder gehen nur mit Verbindung'); return; }
+  ui.uploading += files.length; render();
+  let ok = 0;
+  for (const f of files) {
+    try { await uploadFile(f); ok++; vibrate([10, 40, 20]); } catch (err) { toast(err.message); }
+    ui.uploading--; render();
+  }
+  if (ok) toast(ok === 1 ? 'Bild ist im Pot 🎯' : `${ok} Bilder sind im Pot 🎯`);
+});
+
+function renderPot() {
+  if (!me) return;
+  const w = weekInfo(ui.potOffset);
+  const isNow = ui.potOffset === 0;
+  const pot = S.pot || [];
+  const mine = pot.filter((x) => x.by === me.id && x.week === w.key).sort((a, b) => a.at - b.at);
+  const weekRank = potWeek(S, w.key);
+  const myRank = weekRank.findIndex((r) => r.id === me.id) + 1;
+  const myRow = weekRank.find((r) => r.id === me.id);
+  const frames = [];
+  for (let i = 0; i < POT_GOAL; i++) {
+    const img = mine[i];
+    if (img) frames.push(`<button class="frame ${ui.freshImg.has(img.id) ? 'new' : ''}" data-img="${img.id}"><img src="${imgUrl(img.id, true)}" alt="" loading="lazy"></button>`);
+    else if (isNow && i - mine.length < ui.uploading) frames.push('<div class="frame up"></div>');
+    else frames.push(`<button class="frame empty ${isNow ? 'can' : ''}" ${isNow ? 'data-act="pick"' : 'disabled'}>${isNow ? '+' : '·'}</button>`);
+  }
+  ui.freshImg.clear();
+  const extra = mine.length > POT_GOAL ? `<p class="pot-rules">+ ${mine.length - POT_GOAL} weitere Bilder (zählen für die Galerie, nicht für Punkte)</p>` : '';
+  const status = myRow?.full ? (myRow.first ? 'Erste:r! 👑' : 'Woche voll ✓') : isNow ? `noch ${POT_GOAL - mine.length}` : 'nicht voll';
+
+  let rankHtml;
+  if (ui.potRank === 'week') {
+    rankHtml = weekRank.map((r, i) => {
+      const p = person(r.id); if (!p) return '';
+      const pips = Array.from({ length: POT_GOAL }, (_, k) => `<i class="pip ${k < r.count ? 'on' : ''}" style="--c:${p.color}"></i>`).join('');
+      return `<div class="rank r${i + 1}"><span class="rank-no">${i + 1}</span><span class="avatar sm" style="--c:${p.color}">${esc(initial(p.name))}</span>
+        <span><div class="rank-name">${esc(p.name)}${r.first ? '<span class="crown">👑</span>' : ''}</div><div class="rank-sub">${pips}<span style="margin-left:6px">${r.count}/${POT_GOAL}</span></div></span>
+        <span class="rank-pts">${r.points}<small>PUNKTE</small></span></div>`;
+    }).join('');
+  } else {
+    rankHtml = potTotal(S).map((r, i) => {
+      const p = person(r.id); if (!p) return '';
+      return `<div class="rank r${i + 1}"><span class="rank-no">${i + 1}</span><span class="avatar sm" style="--c:${p.color}">${esc(initial(p.name))}</span>
+        <span><div class="rank-name">${esc(p.name)}</div><div class="rank-sub">${r.images} Bilder · ${r.fullWeeks} volle Woche${r.fullWeeks === 1 ? "" : "n"}${r.wins ? ` · ${r.wins}× 👑` : ''}</div></span>
+        <span class="rank-pts">${r.points}<small>PUNKTE</small></span></div>`;
+    }).join('');
+  }
+
+  const all = pot.filter((x) => x.week === w.key).sort((a, b) => b.at - a.at);
+  const gallery = all.map((x) => `<button data-img="${x.id}"><img src="${imgUrl(x.id, true)}" alt="" loading="lazy"><i style="--c:${colorOf(x.by)}">${esc(initial(nameOf(x.by)))}</i></button>`).join('');
+
+  $('#potView').innerHTML = `<div class="weeknav">
+      <button data-potweek="-1" aria-label="Vorige Woche">‹</button>
+      <div class="weeknav-mid"><b>POT · KW ${w.num}</b><span class="${isNow ? 'now' : ''}">${isNow ? 'DIESE WOCHE · ' : ''}${w.range}</span></div>
+      <button data-potweek="1" aria-label="Nächste Woche" ${isNow ? 'disabled style="opacity:.3"' : ''}>›</button>
+    </div>
+    <div class="pot-hero">
+      <div class="pot-top"><div class="pot-count">${Math.min(mine.length, POT_GOAL)}/${POT_GOAL}<small>MEINE BILDER</small></div>
+        <div class="pot-status">${myRank ? `Platz ${myRank}` : ''}<b>${status}</b></div></div>
+      <div class="film">${frames.join('')}</div>
+      ${extra}
+      ${isNow ? `<button class="btn btn-amber pot-btn" data-act="pick">${ui.uploading ? `Lädt hoch … (${ui.uploading})` : '📷 Bild in den Pot werfen'}</button>` : ''}
+      <p class="pot-rules">Jede:r wirft pro Woche ${POT_GOAL} Bilder in den Pot. 1 Punkt pro Bild (max. ${POT_GOAL}), +${POT_BONUS} für eine volle Woche, +${POT_FIRST} 👑 für die erste Person, die voll ist.</p>
+    </div>
+    <div class="chips" style="margin-top:22px">
+      <button class="chip ${ui.potRank === 'week' ? 'on' : ''}" data-rank="week">Rangliste KW ${w.num}</button>
+      <button class="chip ${ui.potRank === 'total' ? 'on' : ''}" data-rank="total">Gesamt</button>
+    </div>
+    <div class="board">${rankHtml || '<div class="empty">Noch niemand an Bord.</div>'}</div>
+    <div class="h-sec" style="margin-top:26px">Im Pot <small>${all.length} BILDER · KW ${w.num}</small></div>
+    ${gallery ? `<div class="gallery">${gallery}</div>` : '<div class="board"><div class="empty"><strong>Leerer Pot</strong>Diese Woche hat noch niemand ein Bild eingeworfen.</div></div>'}`;
+}
+
+$('#potView').addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-potweek]');
+  if (nav) { ui.potOffset = Math.min(0, ui.potOffset + Number(nav.dataset.potweek)); render(); return; }
+  const rk = e.target.closest('[data-rank]');
+  if (rk) { ui.potRank = rk.dataset.rank; render(); return; }
+  if (e.target.closest('[data-act="pick"]')) { $('#potFile').click(); return; }
+  const im = e.target.closest('[data-img]');
+  if (im) {
+    const w = weekInfo(ui.potOffset).key;
+    const inFilm = !!im.closest('.film');
+    const list = (S.pot || []).filter((x) => x.week === w && (!inFilm || x.by === me.id)).sort((a, b) => inFilm ? a.at - b.at : b.at - a.at);
+    openViewer(list.map((x) => x.id), im.dataset.img);
+  }
+});
+
+// Vollbild-Betrachter
+let viewerList = []; let viewerIdx = 0;
+function openViewer(list, id) {
+  viewerList = list; viewerIdx = Math.max(0, list.indexOf(id));
+  $('#viewer').hidden = false; document.body.style.overflow = 'hidden';
+  showViewer();
+}
+function showViewer() {
+  const id = viewerList[viewerIdx];
+  const x = (S.pot || []).find((y) => y.id === id);
+  if (!x) { closeViewer(); return; }
+  $('#viewerImg').src = imgUrl(id, false);
+  const d = new Date(x.at);
+  $('#viewerBar').innerHTML = `<span class="avatar sm" style="--c:${colorOf(x.by)}">${esc(initial(nameOf(x.by)))}</span>
+    <span class="grow"><div class="rank-name">${esc(nameOf(x.by))}</div><div class="rank-sub">${DOW[d.getDay()]} ${pad(d.getDate())}.${pad(d.getMonth() + 1)}. · ${hm(x.at)}${x.caption ? ' · ' + esc(x.caption) : ''} · ${viewerIdx + 1}/${viewerList.length}</div></span>
+    ${x.by === me?.id ? '<button class="btn btn-danger" data-vact="del">Löschen</button>' : ''}
+    <button class="btn" data-vact="close">Schliessen</button>`;
+  $('#viewer .prev').hidden = viewerIdx <= 0;
+  $('#viewer .next').hidden = viewerIdx >= viewerList.length - 1;
+}
+function closeViewer() { $('#viewer').hidden = true; $('#viewerImg').removeAttribute('src'); document.body.style.overflow = ''; render(); }
+$('#viewer').addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-v]');
+  if (nav) { viewerIdx = Math.min(viewerList.length - 1, Math.max(0, viewerIdx + Number(nav.dataset.v))); showViewer(); return; }
+  const act = e.target.closest('[data-vact]')?.dataset.vact;
+  if (act === 'close' || e.target.id === 'viewerImg' || e.target.id === 'viewer') { closeViewer(); return; }
+  if (act === 'del' && confirm('Bild aus dem Pot nehmen? Es zählt dann nicht mehr.')) {
+    dispatch({ type: 'pot.delete', id: viewerList[viewerIdx] });
+    viewerList.splice(viewerIdx, 1);
+    if (!viewerList.length) closeViewer(); else { viewerIdx = Math.min(viewerIdx, viewerList.length - 1); showViewer(); }
+  }
+});
+let touchX = null;
+$('#viewer').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+$('#viewer').addEventListener('touchend', (e) => {
+  if (touchX == null) return;
+  const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if (Math.abs(dx) > 50) { viewerIdx = Math.min(viewerList.length - 1, Math.max(0, viewerIdx + (dx < 0 ? 1 : -1))); showViewer(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#viewer').hidden) closeViewer(); });
+
 // ---------- Laufschrift & Badges ----------
 let lastTicker = '';
 function renderTicker() {
@@ -738,7 +915,7 @@ function renderTicker() {
   for (const e of S.events.filter((x) => x.date === t0).sort((a, b) => (a.time || '').localeCompare(b.time || ''))) parts.push(`Heute ${e.time || ''} · ${esc(e.title)}`);
   for (const l of S.log.slice(0, 8)) parts.push(`${hm(l.at)} ${esc(l.text)}`);
   if (!parts.length) parts.push('Willkommen an der Tafel', 'Aufgaben eintragen, abhaken, stempeln – alle sehen es sofort');
-  const html = parts.map((p) => `<span>+++ ${p}</span>`).join('');
+  const html = parts.map((p) => `<span>✦ ${p}</span>`).join('');
   if (html === lastTicker) return;
   lastTicker = html;
   const tr = $('#ticker');
@@ -755,6 +932,8 @@ function renderBadges() {
   const dow = new Date().getDay();
   // Erinnerung an offene Wochenpflichten ab Donnerstag
   $('#badgeWeek').textContent = S.duties.length && missing && (dow >= 4 || dow === 0) ? missing : '';
+  const potMissing = Math.max(0, POT_GOAL - (S.pot || []).filter((x) => x.by === me.id && x.week === w).length);
+  $('#badgePot').textContent = potMissing && (dow >= 4 || dow === 0) ? potMissing : '';
 }
 
 // ---------- Rendern ----------
@@ -766,6 +945,7 @@ function render() {
   else if (ui.tab === 'week') renderWeek();
   else if (ui.tab === 'cal') renderCal();
   else if (ui.tab === 'crew') renderCrew();
+  else if (ui.tab === 'pot') renderPot();
 }
 
 // ---------- Start ----------

@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Tafel</title>
-  <meta name="theme-color" content="#0b0b0a">
+  <meta name="theme-color" content="#f3f0ff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Tafel">
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="preload" href="/fonts/display-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/mono-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/fredoka-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/nunito-800.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -39,7 +39,7 @@
     <section class="view" data-view="todos">
       <form class="quick" id="quickAdd" autocomplete="off">
         <span class="quick-prompt">›</span>
-        <input id="quickInput" name="title" maxlength="140" placeholder="Neues Ziel eintragen …" enterkeyhint="done" aria-label="Neue Aufgabe">
+        <input id="quickInput" name="title" maxlength="140" placeholder="Was steht an?" enterkeyhint="done" aria-label="Neue Aufgabe">
         <button type="button" class="quick-more" id="quickMore" aria-label="Mit Details eintragen">⋯</button>
         <button type="submit" class="quick-go" aria-label="Eintragen">↵</button>
       </form>
@@ -49,6 +49,11 @@
 
     <section class="view" data-view="week" hidden>
       <div id="weekView"></div>
+    </section>
+
+    <section class="view" data-view="pot" hidden>
+      <div id="potView"></div>
+      <input type="file" id="potFile" accept="image/*" multiple hidden>
     </section>
 
     <section class="view" data-view="cal" hidden>
@@ -61,9 +66,10 @@
   </main>
 
   <nav class="tabs" id="tabs">
-    <button data-tab="todos" class="on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Abfahrt</span><b class="badge" id="badgeTodos"></b></button>
+    <button data-tab="todos" class="on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>To-dos</span><b class="badge" id="badgeTodos"></b></button>
     <button data-tab="week"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1.5"/><circle cx="9" cy="9" r="1.6"/><circle cx="15" cy="9" r="1.6"/><circle cx="9" cy="15" r="1.6"/><path d="M13.5 15l1.2 1.2 2.3-2.4"/></svg><span>Woche</span><b class="badge" id="badgeWeek"></b></button>
-    <button data-tab="cal"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Fahrplan</span></button>
+    <button data-tab="pot"><svg viewBox="0 0 24 24"><path d="M4.5 9h15l-1.6 10.2a1.5 1.5 0 01-1.5 1.3H7.6a1.5 1.5 0 01-1.5-1.3z"/><path d="M3.5 9h17"/><rect x="8.5" y="2.8" width="7" height="5" rx=".8" transform="rotate(-8 12 5.3)"/></svg><span>Pot</span><b class="badge" id="badgePot"></b></button>
+    <button data-tab="cal"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Kalender</span></button>
     <button data-tab="crew"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M15.5 6.2a3 3 0 010 5.6M17.5 14.5c1.6.7 2.6 2.3 3 4.5"/></svg><span>Crew</span></button>
   </nav>
 
@@ -78,13 +84,13 @@
   <div class="gate" id="gate" hidden>
     <form class="ticket" id="gateForm" autocomplete="off">
       <div class="ticket-head">
-        <span>FAHRKARTE</span><span>TEAM · 1. KLASSE</span>
+        <span>👋</span><span>Team-Tafel</span>
       </div>
-      <h1 class="ticket-title">Einsteigen</h1>
+      <h1 class="ticket-title">Hey du!</h1>
       <p class="ticket-text">Eine Tafel für alle: Aufgaben, Wochenpflichten und Termine – live auf jedem Handy.</p>
       <label class="field" id="pinField" hidden>
         <span>Zugangscode</span>
-        <input name="pin" inputmode="numeric" autocomplete="off" placeholder="vom Team erhalten">
+        <input name="pin" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="vom Team erhalten (Zahlen oder Buchstaben)">
       </label>
       <label class="field">
         <span>Dein Name</span>
@@ -92,10 +98,18 @@
       </label>
       <div class="field"><span>Deine Farbe</span><div class="swatches" id="gateColors"></div></div>
       <p class="gate-error" id="gateError" hidden></p>
-      <button class="btn btn-amber btn-block" type="submit">Einsteigen →</button>
+      <button class="btn btn-amber btn-block" type="submit">Los geht's 🚀</button>
       <div class="ticket-perf" aria-hidden="true"></div>
-      <div class="ticket-foot"><span>GÜLTIG</span><span id="gateDate"></span></div>
+      <div class="ticket-foot"><span>Heute</span><span id="gateDate"></span></div>
     </form>
+  </div>
+
+  <!-- Bildbetrachter -->
+  <div class="viewer" id="viewer" hidden>
+    <img id="viewerImg" alt="">
+    <div class="viewer-bar" id="viewerBar"></div>
+    <button class="viewer-nav prev" data-v="-1" aria-label="Vorheriges Bild">‹</button>
+    <button class="viewer-nav next" data-v="1" aria-label="Nächstes Bild">›</button>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
