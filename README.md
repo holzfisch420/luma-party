@@ -350,6 +350,45 @@ Rundenbasiertes Wurf-Duell in der Seitenansicht für **2–8 Spieler** – eigen
   der Fernseher spielt sie synchron ab und baut das Gelände aus Startwert + Kratern nach. Zielen geht nur an den Fernseher.
 - Musik: selbst synthetisiertes Western-Duell, `node scripts/wurf-audio.mjs`.
 
+### Farbblitz
+Eigenes Farb-Ablegespiel für **2–10 Spieler** mit eigenem Look (vier Farben: Glut, Welle, Blatt, Sonne).
+
+- Gleiche Farbe oder gleiche Zahl ablegen, sonst ziehen. Aktionskarten: Aussetzen, Richtungswechsel, +2, Farbwahl, +4,
+  **Wirbel** (alle Hände wandern eine Person weiter).
+- **Stapeln** (einstellbar): +2 auf +2, +4 auf alles – wer nicht kontern kann, zieht alles.
+- Bei zwei Karten „Letzte!“ drücken – sonst können dich die anderen 4 Sekunden lang erwischen (+2).
+- Wer ablegt, bekommt die Kartenpunkte der anderen. Einstellbar: Runden, Startkarten, Zeit pro Zug, Stapeln.
+- **Effekte:** Karten fliegen von den Plätzen auf den Stapel, Schockwellen, Blitze, Bildschirmwackeln, Comic-Sprechblasen,
+  drehender Richtungsring, Feuerwerk beim Rundensieg.
+
+### Tschau Sepp
+Der Schweizer Klassiker mit Jasskarten für **2–10 Spieler** – gleiche Engine und Effekte wie Farbblitz.
+
+- 7 = zwei ziehen (7 auf 7 stapelbar) · 8 = aussetzen · Banner = Richtungswechsel · Under = Wunschfarbe (passt auf alles) · Ass = nochmal.
+- Mit der zweitletzten Karte **„Tschau!“**, vor der letzten **„Sepp!“** – wer’s vergisst, zieht zwei Strafkarten.
+
+### Jass (Schieber)
+Schieber zu viert, **2–4 Personen** – leere Plätze übernehmen Computer-Jasser (auch wenn jemand geht).
+
+- Ansagen: Trumpf (Schellen, Rosen, Schilten, Eicheln), Obenabe, Undenufe – oder **schieben**.
+- Regeln: Farbe angeben oder stechen, kein Untertrumpfen, Buur muss nie angegeben werden; Buur 20, Nell 14,
+  letzter Stich +5, **Match** +100, **Stöck** +20, **Weis** (Folgen und Vierlinge) automatisch nach dem ersten Stich.
+- Einstellbar: Zielpunkte (500–2500), Teams (gegeneinander/zusammen/Zufall), Zeit pro Zug, Weis, Multiplikatoren.
+- Fernseher: Jassteppich mit Kreidetafel, Trumpf-Slam beim Ansagen, Stich wandert zum Gewinner, Buur-/Nell-Blitze,
+  Weis-Banner, Match-Feuerwerk. Handy: eigene neun Karten (erlaubte leuchten), Trumpf wählen oder schieben.
+
+### Prost! (Trinkspiele)
+Trinkspiel-Party für **2–16 Personen** – jede Runde ein anderes Spiel, der Fernseher zählt die Schlucke.
+
+- **Wer würde eher …** (abstimmen), **Ich hab noch nie …**, **Schnellster Finger** (Reaktion, zu früh = trinken),
+  **Höher oder Tiefer** (Busfahrer-Raterunde), **Wahrheit oder Schluck**, **Kategorie-Bombe** (heisse Kartoffel mit geheimem Zünder).
+- Einstellbar: Runden, Intensität (1–3 Schlucke pro „Trinken!“), welche Spiele mitmachen. Alle Sätze sind eigene.
+- Effekte: Disco-Lichtkegel, Bierblasen, Bier-Regen, Explosion der Bombe, Schluck-Tabelle.
+
+### Verlierer-Strafe
+In der Lobby legt die Spielleitung fest, was wer verliert machen muss (z. B. „1 Bier“, „10 Liegestütze“ oder eigener
+Text). Am Ende jedes Spiels zeigen Fernseher und Handys mit Blaulicht und Sirene, wen es trifft.
+
 ### Couch-Match (Film- & Serien-Tinder)
 
 Gemeinsam entscheiden, was ihr schaut (1–12 Spieler).

@@ -25,6 +25,7 @@ import { kinoServerModule } from '../../games/kino/game-engine';
 import { farbblitzServerModule } from '../../games/farbblitz/game-engine';
 import { tschauServerModule } from '../../games/tschau/game-engine';
 import { jassServerModule } from '../../games/jass/game-engine';
+import { prostServerModule } from '../../games/prost/game-engine';
 
 const modules = new Map<string, ServerGameModule<any>>();
 
@@ -63,3 +64,4 @@ registerServerGame(kinoServerModule);
 registerServerGame(farbblitzServerModule);
 registerServerGame(tschauServerModule);
 registerServerGame(jassServerModule);
+registerServerGame(prostServerModule);
