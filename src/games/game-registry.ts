@@ -26,6 +26,7 @@ import { muehleModule } from './muehle';
 import { kinoModule } from './kino';
 import { farbblitzModule } from './farbblitz';
 import { tschauModule } from './tschau';
+import { jassModule } from './jass';
 
 const modules = new Map<string, ClientGameModule>();
 
@@ -54,6 +55,7 @@ registerClientGame(muehleModule);
 registerClientGame(kinoModule);
 registerClientGame(farbblitzModule);
 registerClientGame(tschauModule);
+registerClientGame(jassModule);
 
 export function getClientGame(id: string | null | undefined): ClientGameModule | undefined {
   return id ? modules.get(id) : undefined;
