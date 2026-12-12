@@ -62,19 +62,19 @@ export function HomeTile({ label, art, focused, actionLabel, showBubble = true, 
           {/* Glanz */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/35 to-transparent" />
           {focused && <div className="tile-sheen" />}
+          <AnimatePresence>
+            {focused && actionLabel && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-x-0 bottom-0 bg-gradient-to-b from-[#2cc0e0]/0 via-[#18a9cb]/90 to-[#138fae] pb-[4%] pt-[10%] text-center text-[clamp(0.85rem,1.6vw,2rem)] font-black text-white [text-shadow:0_2px_0_rgba(0,0,0,0.25)]"
+              >
+                {actionLabel}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-        <AnimatePresence>
-          {focused && actionLabel && (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-x-[6%] bottom-[4%] rounded-b-[19%] bg-gradient-to-b from-[#2cc0e0]/0 via-[#18a9cb]/90 to-[#138fae] pb-[4%] pt-[10%] text-center text-[clamp(0.85rem,1.6vw,2rem)] font-black text-white [text-shadow:0_2px_0_rgba(0,0,0,0.25)]"
-            >
-              {actionLabel}
-            </motion.div>
-          )}
-        </AnimatePresence>
       </motion.button>
     </div>
   );
