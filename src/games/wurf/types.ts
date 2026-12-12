@@ -1,6 +1,6 @@
 import type { PlayerId } from '../../shared/types/room';
 import type { AimHelp } from './game-config';
-import type { WeaponKind } from './characters';
+import type { MoveKind, WeaponKind } from './characters';
 import type { MapShape, MapTheme } from './logic/terrain';
 
 export type WurfPhase = 'select' | 'intro' | 'aim' | 'shot' | 'roundEnd';
@@ -16,20 +16,27 @@ export interface Fighter {
 }
 
 /** Geschoss-Arten in der Wiedergabe (inkl. Teilgeschosse) */
-export type ProjKind = WeaponKind | 'spike' | 'bomblet' | 'airbomb';
+export type ProjKind = WeaponKind | 'spike' | 'bomblet' | 'airbomb' | 'hook' | 'plane';
+
+/** Effekte der Fähigkeiten (nur Optik) */
+export type MoveFx = 'smoke' | 'confetti' | 'ice' | 'dust' | 'quake' | 'flame';
+
+/** Zielmodus am Handy */
+export type AimMode = 'throw' | 'move';
 
 export type ReplayEvent =
   | { t: number; type: 'explode'; x: number; y: number; r: number }
   | { t: number; type: 'carve'; x: number; y: number; r: number }
   | { t: number; type: 'hit'; id: PlayerId; dmg: number; head: boolean; x: number; y: number }
   | { t: number; type: 'heal'; id: PlayerId; amount: number }
-  | { t: number; type: 'death'; id: PlayerId; cause: 'hp' | 'water' }
+  | { t: number; type: 'death'; id: PlayerId; cause: 'hp' | 'water'; by?: PlayerId }
   | { t: number; type: 'splash'; x: number; y: number }
   | { t: number; type: 'bounce'; x: number; y: number }
   | { t: number; type: 'freeze'; id: PlayerId }
   | { t: number; type: 'teleport'; id: PlayerId }
   | { t: number; type: 'flare'; x: number; y: number }
-  | { t: number; type: 'land'; id: PlayerId; dmg: number };
+  | { t: number; type: 'land'; id: PlayerId; dmg: number }
+  | { t: number; type: 'fx'; fx: MoveFx; x: number; y: number };
 
 export interface ReplayProjectile {
   kind: ProjKind;
@@ -61,6 +68,8 @@ export interface ShotReplay {
   projectiles: ReplayProjectile[];
   events: ReplayEvent[];
   tracks: ReplayTrack[];
+  /** Fähigkeit statt Wurf: welche, und bis wann (Replay-Sekunden) sie läuft */
+  move?: { kind: MoveKind; end: number };
 }
 
 export interface WurfPublicState {
@@ -85,6 +94,8 @@ export interface WurfPublicState {
   hp: number;
   /** Wasser steigt (Sudden Death) */
   rising: boolean;
+  /** wer die Fähigkeit in dieser Runde schon benutzt hat */
+  moveUsed: PlayerId[];
 }
 
 /** kurzlebiges Ereignis: aktuelle Zielrichtung der Person am Zug (nur an den Fernseher) */
@@ -92,6 +103,7 @@ export interface AimEvent {
   id: PlayerId;
   angle: number;
   power: number;
+  mode: AimMode;
 }
 
 export const WURF_EVENTS = { aim: 'wurf:aim' } as const;

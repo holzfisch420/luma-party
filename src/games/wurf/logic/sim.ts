@@ -3,9 +3,9 @@
  * Läuft komplett auf dem Server in einem Rutsch und liefert eine Wiedergabe für den Fernseher.
  */
 import type { PlayerId } from '../../../shared/types/room';
-import { WEAPONS, type WeaponKind } from '../characters';
-import { launchVelocity, PHYS, WORLD } from '../game-config';
-import type { Fighter, ProjKind, ReplayEvent, ReplayProjectile, ReplayTrack } from '../types';
+import { WEAPONS, type MoveKind, type WeaponKind } from '../characters';
+import { launchVelocity, MOVE_PHYS, PHYS, WORLD } from '../game-config';
+import type { Fighter, MoveFx, ProjKind, ReplayEvent, ReplayProjectile, ReplayTrack } from '../types';
 import { rng, type Terrain } from './terrain';
 
 export interface SimInput {
@@ -17,6 +17,8 @@ export interface SimInput {
   angle: number;
   power: number;
   seed: number;
+  /** statt zu werfen: die Fähigkeit benutzen */
+  move?: MoveKind;
 }
 
 export interface SimResult {
@@ -29,7 +31,29 @@ export interface SimResult {
   duration: number;
   /** wer wen erledigt hat */
   kills: { killer: PlayerId; victim: PlayerId }[];
+  /** bis wann die Fähigkeit lief (Sekunden) */
+  moveEnd?: number;
 }
+
+/** Abwurf der Fähigkeiten, die aus einem Sprung bestehen: Tempo- und Schwerkraft-Faktor */
+export const MOVE_LAUNCH: Partial<Record<MoveKind, { speed: number; g: number }>> = {
+  rocketjump: { speed: 1, g: 1 },
+  cannon: { speed: 1.3, g: 1 },
+  stomp: { speed: 0.95, g: 1.35 },
+  umbrella: { speed: 0.75, g: 1 },
+  superbounce: { speed: 0.95, g: 1 },
+  tumble: { speed: 0.85, g: 1 },
+  boomride: { speed: 0.95, g: 0.3 },
+};
+
+/** Sprünge gehen immer etwas nach oben, auch wenn der Joystick nach unten zeigt */
+export function upward(angle: number) {
+  const c = Math.cos(angle);
+  const sn = Math.max(0.18, Math.abs(Math.sin(angle)));
+  return Math.atan2(sn, c);
+}
+
+const lerp = (r: readonly [number, number], k: number) => r[0] + (r[1] - r[0]) * Math.max(0, Math.min(1, k));
 
 /** Wurfhand der Person (Weltkoordinaten) */
 export function handPos(f: Fighter) {
@@ -121,7 +145,7 @@ export function simulateShot(input: SimInput): SimResult {
     b.f.alive = false;
     b.f.hp = 0;
     b.moving = false;
-    events.push({ t, type: 'death', id: b.id, cause });
+    events.push(by ? { t, type: 'death', id: b.id, cause, by } : { t, type: 'death', id: b.id, cause });
     if (by && by !== b.id) kills.push({ killer: by, victim: b.id });
   };
   const damage = (b: Body, amount: number, head: boolean, x: number, y: number) => {
@@ -145,11 +169,11 @@ export function simulateShot(input: SimInput): SimResult {
       tracks.push(b.track);
     }
   };
-  const explode = (x: number, y: number, r: number, dmg: number) => {
+  const explode = (x: number, y: number, r: number, dmg: number, exclude?: PlayerId) => {
     events.push({ t, type: 'explode', x: r1(x), y: r1(y), r });
     carve(x, y, r);
     for (const b of bodies) {
-      if (!b.f.alive) continue;
+      if (!b.f.alive || b.id === exclude) continue;
       const bx = b.f.x;
       const by = b.f.y - PHYS.bodyY;
       const d = Math.hypot(bx - x, by - y);
@@ -209,8 +233,376 @@ export function simulateShot(input: SimInput): SimResult {
   // ------------------------------------------------------------------ Abwurf
   const w = WEAPONS[input.weapon];
   const hand = handPos(shooter);
-  const v0 = launchVelocity(input.angle, input.power, w.speed);
-  spawn(input.weapon, hand.x, hand.y, v0.vx, v0.vy, 0, w.gravity, input.weapon === 'boomerang' ? -Math.sign(v0.vx || 1) * 750 : 0);
+  if (!input.move) {
+    const v0 = launchVelocity(input.angle, input.power, w.speed);
+    spawn(input.weapon, hand.x, hand.y, v0.vx, v0.vy, 0, w.gravity, input.weapon === 'boomerang' ? -Math.sign(v0.vx || 1) * 750 : 0);
+  }
+
+  // ------------------------------------------------------------------ Fähigkeit
+  const mover = input.move ? bodies.find((b) => b.id === input.shooter)! : null;
+  let moveEnd = 0;
+  const fx = (kind: MoveFx, x: number, y: number) => events.push({ t, type: 'fx', fx: kind, x: r1(x), y: r1(y) });
+  const free = (x: number, y: number) => !terrain.solid(x, y - PHYS.bodyY) && !terrain.solid(x, y - PHYS.headY);
+  const lift = (f: Fighter) => {
+    for (let i = 0; i < 16 && terrain.solid(f.x, f.y - 1); i++) f.y -= 2;
+  };
+  const ms = {
+    kind: input.move ?? ('grapple' as MoveKind),
+    done: !mover,
+    age: 0,
+    phase: 'go' as 'go' | 'pull' | 'lift' | 'carry' | 'drop' | 'slide' | 'air' | 'wait',
+    g: 1,
+    ax: 0,
+    bounces: 0,
+    traveled: 0,
+    len: 0,
+    dx: Math.cos(input.angle),
+    dy: -Math.sin(input.angle),
+    tx: 0,
+    ty: 0,
+    sign: 1,
+    hook: null as null | { x: number; y: number; rec: ReplayProjectile },
+    plane: null as null | { x: number; y: number; v: number; rec: ReplayProjectile; until: number },
+  };
+  const finish = (b: Body, vx = 0, vy = 0) => {
+    ms.done = true;
+    moveEnd = t;
+    b.vx = vx;
+    b.vy = vy;
+    b.moving = true;
+    if (ms.hook) ms.hook = null;
+  };
+  /** freier Flug mit Kollision: 'land' = Füße auf dem Boden, 'wall' = angestoßen */
+  const fly = (b: Body, g: number, ax = 0, ay = 0): 'ok' | 'land' | 'wall' => {
+    const f = b.f;
+    b.vx += ax * dt;
+    b.vy += (PHYS.gravity * g + ay) * dt;
+    const nx = Math.max(8, Math.min(WORLD.w - 8, f.x + b.vx * dt));
+    const ny = f.y + b.vy * dt;
+    if (b.vy >= 0 && terrain.solid(nx, ny) && free(nx, ny - 6)) {
+      f.x = nx;
+      f.y = ny;
+      lift(f);
+      return 'land';
+    }
+    if (!free(nx, ny) || (b.vy >= 0 && terrain.solid(nx, ny))) {
+      if (free(f.x, ny) && !terrain.solid(f.x, ny)) f.y = ny;
+      else b.vy = b.vy > 0 ? 0 : -b.vy * 0.2;
+      if (free(nx, f.y) && !terrain.solid(nx, f.y)) f.x = nx;
+      else b.vx = -b.vx * 0.2;
+      return 'wall';
+    }
+    f.x = nx;
+    f.y = ny;
+    return 'ok';
+  };
+  /** Flummi-Sprung: prallt am Gelände ab */
+  const bouncy = (b: Body, g: number, rest: number, maxBounces: number) => {
+    const f = b.f;
+    b.vy += PHYS.gravity * g * dt;
+    let nx = f.x + b.vx * dt;
+    const ny = f.y + b.vy * dt;
+    if (nx < 8 || nx > WORLD.w - 8) {
+      b.vx = -b.vx;
+      nx = Math.max(8, Math.min(WORLD.w - 8, nx));
+    }
+    if (!free(nx, ny) || terrain.solid(nx, ny)) {
+      const n = terrain.normal(nx, terrain.solid(nx, ny) ? ny : ny - PHYS.bodyY);
+      const dot = b.vx * n.nx + b.vy * n.ny;
+      if (dot < 0) {
+        b.vx = (b.vx - 2 * dot * n.nx) * rest;
+        b.vy = (b.vy - 2 * dot * n.ny) * rest;
+      } else b.vy = -Math.abs(b.vy) * rest;
+      ms.bounces++;
+      events.push({ t, type: 'bounce', x: r1(f.x), y: r1(f.y) });
+      fx('dust', f.x, f.y);
+      lift(f);
+      if (ms.bounces > maxBounces || Math.hypot(b.vx, b.vy) < 110) finish(b);
+      return;
+    }
+    f.x = nx;
+    f.y = ny;
+  };
+
+  const startMove = (b: Body) => {
+    const f = b.f;
+    startTrack(b);
+    const k = input.power;
+    const launch = MOVE_LAUNCH[ms.kind];
+    if (launch) {
+      const v = launchVelocity(ms.kind === 'boomride' ? input.angle : upward(input.angle), k, launch.speed);
+      b.vx = v.vx;
+      b.vy = v.vy;
+      ms.g = launch.g;
+      if (ms.kind === 'boomride') ms.ax = -Math.sign(v.vx || 1) * 620;
+      ms.sign = Math.sign(v.vx || 1);
+    }
+    switch (ms.kind) {
+      case 'rocketjump':
+        explode(f.x, f.y + 4, 34, 26, b.id);
+        break;
+      case 'cannon':
+        fx('confetti', hand.x, hand.y);
+        break;
+      case 'grapple':
+        ms.len = lerp(MOVE_PHYS.grappleRange, k);
+        ms.hook = { x: hand.x, y: hand.y, rec: { kind: 'hook', t0: 0, pts: [] } };
+        projectiles.push(ms.hook.rec);
+        break;
+      case 'tunnel':
+        ms.len = lerp(MOVE_PHYS.tunnelLen, k);
+        carve(f.x, f.y - 26, 26);
+        fx('dust', f.x, f.y - 20);
+        break;
+      case 'blink':
+        ms.len = lerp(MOVE_PHYS.blinkLen, k);
+        ms.phase = 'wait';
+        fx('smoke', f.x, f.y - 24);
+        break;
+      case 'batflight':
+        ms.len = lerp(MOVE_PHYS.batLen, k);
+        break;
+      case 'parachute': {
+        ms.tx = Math.max(40, Math.min(WORLD.w - 40, f.x + Math.cos(input.angle) * k * MOVE_PHYS.parachuteRange));
+        ms.sign = ms.tx >= f.x ? 1 : -1;
+        ms.ty = f.y;
+        ms.phase = 'lift';
+        const rec: ReplayProjectile = { kind: 'plane', t0: 0, pts: [] };
+        projectiles.push(rec);
+        ms.plane = { x: f.x - ms.sign * 560, y: 70, v: 800, rec, until: Infinity };
+        break;
+      }
+      case 'iceslide':
+        ms.sign = Math.cos(input.angle) >= 0 ? 1 : -1;
+        b.vx = ms.sign * lerp(MOVE_PHYS.slideSpeed, k);
+        b.vy = 0;
+        ms.phase = 'slide';
+        break;
+      default:
+        break;
+    }
+  };
+
+  const stepMove = (b: Body) => {
+    const f = b.f;
+    ms.age += dt;
+    switch (ms.kind) {
+      case 'rocketjump':
+      case 'cannon':
+      case 'umbrella': {
+        let g = ms.g;
+        if (ms.kind === 'umbrella' && ms.age > 0.35) {
+          g = 0.2;
+          if (b.vy > 95) b.vy = 95;
+          const drift = Math.max(90, Math.abs(b.vx) * Math.exp(-dt * 0.5));
+          b.vx = Math.sign(b.vx || ms.sign) * drift;
+        }
+        const r = fly(b, g);
+        if (r === 'land' || ms.age > 9) finish(b);
+        break;
+      }
+      case 'stomp': {
+        const r = fly(b, ms.g);
+        if (r === 'land') {
+          explode(f.x, f.y + 6, 44, 24, b.id);
+          fx('quake', f.x, f.y);
+          finish(b);
+        } else if (ms.age > 8) finish(b);
+        break;
+      }
+      case 'boomride': {
+        const r = fly(b, ms.g, ms.ax);
+        if (r !== 'ok' || Math.sign(b.vx) !== ms.sign || ms.age > 2.6) finish(b, b.vx * 0.3, Math.min(0, b.vy));
+        break;
+      }
+      case 'tumble':
+        bouncy(b, 1, 0.6, 6);
+        if (!ms.done && ms.age > 6) finish(b);
+        break;
+      case 'superbounce':
+        bouncy(b, 1, 0.86, 7);
+        if (!ms.done && ms.age > 7) finish(b);
+        break;
+      case 'grapple': {
+        const h = ms.hook;
+        if (!h) {
+          finish(b);
+          break;
+        }
+        if (ms.phase === 'go') {
+          const st = MOVE_PHYS.grappleSpeed * dt;
+          h.x += ms.dx * st;
+          h.y += ms.dy * st;
+          ms.traveled += st;
+          if (terrain.solid(h.x, h.y)) {
+            ms.phase = 'pull';
+            fx('dust', h.x, h.y);
+            events.push({ t, type: 'bounce', x: r1(h.x), y: r1(h.y) });
+          } else if (ms.traveled > ms.len || h.x < 0 || h.x > WORLD.w || h.y < -100 || h.y > water) finish(b);
+        } else {
+          const cy = f.y - PHYS.bodyY;
+          const ddx = h.x - f.x;
+          const ddy = h.y - cy;
+          const d = Math.hypot(ddx, ddy);
+          const st = MOVE_PHYS.pullSpeed * dt;
+          if (d < 24 || ms.age > 4) finish(b);
+          else {
+            const nx = f.x + (ddx / d) * st;
+            const ny = f.y + (ddy / d) * st;
+            if (!free(nx, ny)) finish(b);
+            else {
+              f.x = nx;
+              f.y = ny;
+            }
+          }
+        }
+        break;
+      }
+      case 'tunnel': {
+        const st = MOVE_PHYS.tunnelSpeed * dt;
+        f.x += ms.dx * st;
+        f.y += ms.dy * st;
+        ms.traveled += st;
+        if (step % 3 === 0) carve(f.x, f.y - 26, 26);
+        if (step % 8 === 0) fx('dust', f.x, f.y - 20);
+        if (ms.traveled >= ms.len || f.x < 12 || f.x > WORLD.w - 12 || f.y < 40) {
+          f.x = Math.max(12, Math.min(WORLD.w - 12, f.x));
+          carve(f.x, f.y - 26, 26);
+          finish(b);
+        }
+        break;
+      }
+      case 'blink': {
+        if (ms.age < 0.28) break;
+        // Ziel suchen: von weit nach nah, erste freie Stelle
+        let to: { x: number; y: number } | null = null;
+        for (let i = 12; i >= 1 && !to; i--) {
+          const k = i / 12;
+          let x = f.x + ms.dx * ms.len * k;
+          let y = f.y + ms.dy * ms.len * k;
+          x = Math.max(12, Math.min(WORLD.w - 12, x));
+          y = Math.max(60, y);
+          for (let j = 0; j < 30 && terrain.solid(x, y - 1); j++) y -= 2;
+          if (free(x, y) && !terrain.solid(x, y - 1)) to = { x, y };
+        }
+        if (to) {
+          f.x = to.x;
+          f.y = to.y;
+          events.push({ t, type: 'teleport', id: b.id });
+          fx('smoke', to.x, to.y - 24);
+        }
+        finish(b);
+        break;
+      }
+      case 'batflight': {
+        const st = MOVE_PHYS.batSpeed * dt;
+        const nx = Math.max(8, Math.min(WORLD.w - 8, f.x + ms.dx * st));
+        const ny = Math.max(60, f.y + ms.dy * st);
+        ms.traveled += st;
+        if (!free(nx, ny) || (ms.dy > 0 && terrain.solid(nx, ny))) {
+          lift(f);
+          finish(b);
+        } else {
+          f.x = nx;
+          f.y = ny;
+          if (ms.traveled >= ms.len || ny <= 60) finish(b);
+        }
+        break;
+      }
+      case 'parachute': {
+        const pl = ms.plane!;
+        if (ms.phase === 'lift') {
+          // Flugzeug kommt, Fritz wird am Seil hochgezogen
+          pl.x += ms.sign * ((560 / 0.7) * dt);
+          const k = Math.min(1, ms.age / 0.7);
+          f.y = ms.ty + (100 - ms.ty) * k * k;
+          f.x = f.x + (pl.x - f.x) * Math.min(1, k * 0.15);
+          if (ms.age >= 0.7) {
+            ms.phase = 'carry';
+            f.x = pl.x;
+          }
+        } else if (ms.phase === 'carry') {
+          const st = pl.v * dt;
+          if (Math.abs(ms.tx - pl.x) <= st) {
+            pl.x = ms.tx;
+            ms.phase = 'drop';
+            pl.until = t + 1.4;
+          } else pl.x += Math.sign(ms.tx - pl.x) * st;
+          f.x = pl.x;
+          f.y = 100;
+        } else {
+          // am Fallschirm sanft nach unten
+          f.x += Math.sin(ms.age * 3) * 25 * dt;
+          const ny = f.y + 150 * dt;
+          if (terrain.solid(f.x, ny)) {
+            f.y = ny;
+            lift(f);
+            finish(b);
+          } else f.y = ny;
+        }
+        break;
+      }
+      case 'jetpack': {
+        if (ms.age < MOVE_PHYS.jetpackTime) {
+          const acc = lerp(MOVE_PHYS.jetpackAcc, input.power);
+          fly(b, 1, ms.dx * acc, ms.dy * acc);
+          const sp = Math.hypot(b.vx, b.vy);
+          if (sp > 640) {
+            b.vx *= 640 / sp;
+            b.vy *= 640 / sp;
+          }
+          if (step % 4 === 0) fx('flame', f.x - ms.dx * 14, f.y - 20 - ms.dy * 14);
+        } else if (fly(b, 1) === 'land' || ms.age > 9) finish(b);
+        break;
+      }
+      case 'iceslide': {
+        if (ms.phase === 'air') {
+          const r = fly(b, 1);
+          if (r === 'land') {
+            ms.phase = 'slide';
+            b.vy = 0;
+          }
+        } else {
+          const nx = Math.max(8, Math.min(WORLD.w - 8, f.x + b.vx * dt));
+          let ny = f.y;
+          let ok = true;
+          if (terrain.solid(nx, ny)) {
+            let up = 0;
+            while (terrain.solid(nx, ny) && up < 14) {
+              ny -= 2;
+              up += 2;
+            }
+            ok = !terrain.solid(nx, ny) && free(nx, ny);
+          } else {
+            let down = 0;
+            while (!terrain.solid(nx, ny + 2) && down < 14) {
+              ny += 2;
+              down += 2;
+            }
+            if (!terrain.solid(nx, ny + 2)) {
+              // Kante: mit Schwung drüber
+              ms.phase = 'air';
+              b.vy = -60;
+              ny = f.y;
+            }
+          }
+          if (!ok || nx <= 8 || nx >= WORLD.w - 8) {
+            finish(b);
+            break;
+          }
+          f.x = nx;
+          f.y = ny;
+          b.vx *= 1 - 0.18 * dt;
+          if (step % 5 === 0) fx('ice', f.x, f.y);
+        }
+        if (!ms.done && (ms.age > MOVE_PHYS.slideTime || Math.abs(b.vx) < 60)) finish(b, ms.phase === 'air' ? b.vx * 0.5 : 0, ms.phase === 'air' ? b.vy : 0);
+        break;
+      }
+      default:
+        finish(b);
+    }
+  };
+  if (mover) startMove(mover);
 
   // ------------------------------------------------------------------ Geschoss trifft
   const impact = (p: Proj, target: { b: Body; head: boolean } | null) => {
@@ -377,6 +769,15 @@ export function simulateShot(input: SimInput): SimResult {
     // ---------------------------------------------------------------- Körper
     for (const b of bodies) {
       if (!b.f.alive) continue;
+      if (b === mover && !ms.done) {
+        stepMove(b);
+        if (b.f.y > water) {
+          events.push({ t, type: 'splash', x: r1(b.f.x), y: r1(water) });
+          kill(b, 'water', input.shooter);
+          if (!ms.done) finish(b);
+        }
+        continue;
+      }
       if (!b.moving) {
         const f = b.f;
         if (!terrain.solid(f.x, f.y + 2) && !terrain.solid(f.x - 6, f.y + 2) && !terrain.solid(f.x + 6, f.y + 2)) {
@@ -408,7 +809,7 @@ export function simulateShot(input: SimInput): SimResult {
           b.moving = false;
           b.vx = 0;
           b.vy = 0;
-          const dmg = fall > PHYS.fallSafe ? Math.round((fall - PHYS.fallSafe) / 18) : 0;
+          const dmg = fall > PHYS.fallSafe && b !== mover ? Math.round((fall - PHYS.fallSafe) / 18) : 0;
           events.push({ t, type: 'land', id: b.id, dmg });
           if (dmg) damage(b, dmg, false, b.f.x, b.f.y);
         } else b.vy = 0;
@@ -419,9 +820,15 @@ export function simulateShot(input: SimInput): SimResult {
       }
     }
     if (step % 4 === 0) for (const b of bodies) if (b.track) b.track.pts.push(r1(b.f.x), r1(b.f.y));
+    // Haken und Flugzeug der Fähigkeiten (60 Hz)
+    if (step % 2 === 0) {
+      if (ms.hook) ms.hook.rec.pts.push(r1(ms.hook.x), r1(ms.hook.y));
+      if (ms.plane && t <= ms.plane.until) ms.plane.rec.pts.push(r1(ms.plane.x), r1(ms.plane.y));
+    }
+    if (ms.plane && ms.phase === 'drop') ms.plane.x += ms.sign * ms.plane.v * dt;
 
     // fertig, wenn alles ruht
-    const busy = pending.length > 0 || active.some((p) => p.alive) || bodies.some((b) => b.moving && b.f.alive);
+    const busy = pending.length > 0 || active.some((p) => p.alive) || bodies.some((b) => b.moving && b.f.alive) || !ms.done || (!!ms.plane && t <= ms.plane.until);
     if (!busy) {
       quietSince ??= t;
       if (t - quietSince > 0.05) break;
@@ -435,5 +842,6 @@ export function simulateShot(input: SimInput): SimResult {
     f.x = Math.round(f.x);
     f.y = Math.round(f.y);
   }
-  return { fighters, holes, projectiles, events, tracks, duration: +(t + 0.9).toFixed(2), kills };
+  if (mover && !ms.done) moveEnd = t;
+  return { fighters, holes, projectiles, events, tracks, duration: +(t + 0.9).toFixed(2), kills, moveEnd: mover ? +moveEnd.toFixed(3) : undefined };
 }

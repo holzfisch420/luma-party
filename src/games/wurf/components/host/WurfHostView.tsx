@@ -7,13 +7,31 @@ import { useGameEvent, useSecondsLeft } from '../../../../app/session/hooks';
 import { useSession } from '../../../../app/session/session-store';
 import type { RoomSnapshot } from '../../../../shared/types/room';
 import type { HostViewProps } from '../../../game-types';
-import { CHARACTERS, getCharacter, WEAPONS } from '../../characters';
+import { CHARACTERS, getCharacter, MOVES, WEAPONS, type MoveKind } from '../../characters';
 import { SHAPE_NAMES, THEME_NAMES } from '../../logic/terrain';
 import { WURF_EVENTS, type AimEvent, type ReplayEvent, type ShotReplay, type WurfPublicState } from '../../types';
 import { Avatar, nameOf, Portrait } from '../shared';
 import { ArenaRenderer } from './arena';
 
-preloadSfx(['explosion', 'explosion-small', 'bonk', 'thunk-1', 'thunk-2', 'clang', 'splash', 'boing', 'aww', 'glass-break', 'laser', 'whistle', 'whoosh', 'swish', 'ui-select', 'ui-confirm', 'clock-tick', 'fanfare', 'cheer', 'start', 'siren']);
+preloadSfx(['explosion', 'explosion-small', 'bonk', 'thunk-1', 'thunk-2', 'clang', 'splash', 'boing', 'aww', 'glass-break', 'laser', 'whistle', 'whoosh', 'swish', 'ui-select', 'ui-confirm', 'clock-tick', 'fanfare', 'cheer', 'start', 'siren', 'larp-impact', 'larp-braam', 'heartbeat', 'ghost', 'cork', 'pop', 'slide-down', 'whoosh-big', 'wind', 'horn', 'crash', 'thunk-3']);
+
+/** Geräusch beim Start einer Fähigkeit */
+const MOVE_SFX: Record<MoveKind, SfxKey[]> = {
+  grapple: ['swish'],
+  rocketjump: ['explosion-small'],
+  tumble: ['wind'],
+  umbrella: ['pop', 'wind'],
+  boomride: ['whoosh'],
+  stomp: ['whoosh-big'],
+  tunnel: ['crash'],
+  cannon: ['cork', 'explosion-small'],
+  blink: ['laser'],
+  batflight: ['ghost'],
+  parachute: ['horn', 'wind'],
+  jetpack: ['whoosh-big'],
+  superbounce: ['boing'],
+  iceslide: ['slide-down'],
+};
 
 const LAUNCH: Partial<Record<string, SfxKey>> = { arrow: 'swish', icicle: 'swish', star: 'swish', rocket: 'whoosh', flare: 'whoosh' };
 
@@ -32,7 +50,13 @@ function eventSound(e: ReplayEvent) {
       playSfx('boing', { vol: 0.35, vary: 0.2 });
       break;
     case 'death':
-      playSfx('aww', { vol: 0.6, delay: 0.2 });
+      playSfx('larp-impact', { vol: 1 });
+      playSfx('larp-braam', { vol: 0.8, delay: 0.1 });
+      playSfx('aww', { vol: 0.5, delay: 1.4 });
+      break;
+    case 'fx':
+      if (e.fx === 'quake') playSfx('thunk-3', { vol: 0.9 });
+      else if (e.fx === 'confetti') playSfx('pop', { vol: 0.7 });
       break;
     case 'freeze':
       playSfx('glass-break', { vol: 0.6 });
@@ -103,6 +127,9 @@ function SelectScreen({ room, pub }: { room: RoomSnapshot; pub: WurfPublicState 
               <div className="w-full truncate text-center text-[0.8vw] font-bold text-white/60">
                 {w.icon} {w.name}
               </div>
+              <div className="w-full truncate text-center text-[0.75vw] font-bold text-[#8ecae6]">
+                {MOVES[c.move].icon} {MOVES[c.move].name}
+              </div>
               {picked && (
                 <div className="absolute left-1.5 top-1.5 flex flex-wrap gap-1">
                   {by.map((p) => (
@@ -169,14 +196,18 @@ function Arena({ room, pub }: { room: RoomSnapshot; pub: WurfPublicState }) {
     const r = pub.replay;
     if (pub.phase === 'shot' && r && r.id !== lastShot.current) {
       lastShot.current = r.id;
-      playSfx(LAUNCH[r.weapon] ?? 'whoosh', { vol: 0.7, delay: 0.15 });
+      if (r.move) MOVE_SFX[r.move.kind].forEach((k, i) => playSfx(k, { vol: 0.7, delay: 0.05 + i * 0.25 }));
+      else playSfx(LAUNCH[r.weapon] ?? 'whoosh', { vol: 0.7, delay: 0.15 });
     }
   }, [pub.phase, pub.replay]);
 
   useEffect(() => {
     const c = canvasRef.current!;
     const ctx = c.getContext('2d')!;
-    const arena = new ArenaRenderer((e: ReplayEvent, _r: ShotReplay) => eventSound(e));
+    const arena = new ArenaRenderer(
+      (e: ReplayEvent, _r: ShotReplay) => eventSound(e),
+      () => playSfx('heartbeat', { vol: 0.9 }),
+    );
     let raf = 0;
     const loop = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -240,6 +271,9 @@ function Arena({ room, pub }: { room: RoomSnapshot; pub: WurfPublicState }) {
               </div>
               <div className="text-base font-bold text-white/75">
                 {turnChar.name} · {WEAPONS[turnChar.weapon].icon} {WEAPONS[turnChar.weapon].name} – {WEAPONS[turnChar.weapon].desc}
+              </div>
+              <div className={`text-sm font-bold ${pub.moveUsed.includes(pub.turn) ? 'text-white/40 line-through' : 'text-[#8ecae6]'}`}>
+                {MOVES[turnChar.move].icon} {MOVES[turnChar.move].name} – {pub.moveUsed.includes(pub.turn) ? 'verbraucht' : MOVES[turnChar.move].desc}
               </div>
             </div>
             <span className={`ml-2 grid size-14 place-items-center rounded-full text-2xl font-black ${secs <= 5 ? 'bg-[#e63946]' : 'bg-[#fb8500]'}`}>{secs}</span>

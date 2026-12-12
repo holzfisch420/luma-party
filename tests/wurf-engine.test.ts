@@ -93,6 +93,29 @@ describe('Wurfgewitter – Ablauf', () => {
     if (t.pub().phase === 'aim') expect(t.pub().turn).toBe(other);
   });
 
+  it('Fähigkeit: einmal pro Runde bewegen, danach ist dieselbe Person weiter dran', () => {
+    const t = setup(2, { aimSeconds: 12 });
+    t.engine.start();
+    t.advance((TIMING.selectSeconds + TIMING.introSeconds) * 1000);
+    const me = t.pub().turn!;
+    t.engine.handleAction(me, 'aim', { angle: 1.2, power: 0.5, mode: 'move' });
+    expect(t.emits.at(-1)).toMatchObject({ payload: { id: me, mode: 'move' } });
+    t.engine.handleAction(me, 'fire', { angle: 1.2, power: 0.5, mode: 'move' });
+    let s = t.pub();
+    expect(s.phase).toBe('shot');
+    expect(s.replay!.move).toBeTruthy();
+    expect(s.moveUsed).toContain(me);
+    // bis zum Ende der Wiedergabe
+    t.advance(Math.max(0, s.phaseEndsAt! - (s.replay!.startedAt - 150)) + 10);
+    s = t.pub();
+    if (s.phase !== 'aim') return; // (sehr selten: ins Wasser gefallen)
+    expect(s.turn).toBe(me);
+    // zweites Mal: wird zum normalen Wurf
+    t.engine.handleAction(me, 'fire', { angle: 1.2, power: 0.5, mode: 'move' });
+    expect(t.pub().replay!.move).toBeUndefined();
+    expect(t.pub().replay!.projectiles.length).toBeGreaterThan(0);
+  });
+
   it('Zeit abgelaufen: mit letzter Zielrichtung werfen, ohne Zielen aussetzen', () => {
     const t = setup(2, { aimSeconds: 10 });
     t.engine.start();

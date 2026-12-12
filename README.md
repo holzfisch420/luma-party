@@ -332,6 +332,15 @@ Rundenbasiertes Wurf-Duell in der Seitenansicht für **2–8 Spieler** – eigen
   sich ein und explodiert), Konfetti-Coco (Streubombe), Nori Nachtschatten (Wurfstern, teleportiert), Graf Zahnlos
   (Fledermaus, heilt), Funker Fritz (Leuchtfackel ruft Luftschlag), Rakete Rita (Rakete), Gummi-Gustav (Flummi),
   Frost-Frieda (Eiszapfen friert ein – nächster Zug fällt aus).
+- **Fähigkeiten zur Fortbewegung (einmal pro Runde):** Jeder Kämpfer hat eine eigene Bewegung – Seilpfeil (Pia),
+  Bombensprung (Opa Bumm), Steppenroller (Kurt), Schirmflug (Oma), Bumerang-Ritt (Bea), Amboss-Stampfer (Anton),
+  Tunnelblitz (Moe), Menschenkanone (Coco), Schattenschritt (Nori), Fledermausschwarm (Graf), Fallschirm-Abwurf aus dem
+  Flugzeug (Fritz), Düsenrucksack (Rita), Gummisprung (Gustav), Eisrutsche (Frieda). Am Handy oben zwischen Waffe und
+  Fähigkeit umschalten; die Bewegung beendet den Zug nicht – danach wird noch geworfen. Kein Fallschaden dabei, Wasser bleibt tödlich.
+- **Angepasste Zielhilfe:** Punkte in Form und Farbe der Waffe/des Charakters, Stachel-Trio zeigt die drei Äste, Bumerang
+  seine Kurve, Einschlag mit Explosionsradius. Bei Fähigkeiten zeigt der Fernseher den ganzen Weg und den Landepunkt (☠️, wenn's ins Wasser geht).
+- **Killcam:** Bei jedem K.O. Zeitlupe und Standbild mit Zoom, Balken, „K.O.!“, Konfetti in Charakterfarben, aufsteigender
+  Seele und wer wen erwischt hat. Server und Fernseher rechnen dieselbe Dauer.
 - **Zerstörbares Gelände:** Explosive Waffen sprengen Krater; wer keinen Boden mehr hat, fällt (Fallschaden), ins
   Wasser/in die Lava = raus. Kopftreffer machen mehr Schaden.
 - **Karten:** 4 Formen (Hügelland, Inselkette, Die Schlucht, Schwebende Inseln) × 4 Themen (Wiese, Wüste, Schnee, Vulkan).

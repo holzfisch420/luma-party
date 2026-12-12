@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { haptics } from '../../../../app/haptics';
 import { useSecondsLeft } from '../../../../app/session/hooks';
 import type { PlayerViewProps } from '../../../game-types';
-import { CHARACTERS, getCharacter, WEAPONS } from '../../characters';
-import type { WurfPublicState } from '../../types';
+import { CHARACTERS, getCharacter, MOVES, WEAPONS } from '../../characters';
+import type { AimMode, WurfPublicState } from '../../types';
 import { nameOf, Portrait } from '../shared';
 
 type Props = PlayerViewProps<WurfPublicState, null>;
@@ -41,7 +41,7 @@ export function WurfController({ room, me, state, sendAction }: Props) {
         </span>
       </header>
       {myTurn && charId ? (
-        <Joystick charId={charId} secs={secs} sendAction={sendAction} />
+        <Joystick key={`${pub.round}-${pub.phaseEndsAt}`} charId={charId} secs={secs} moveUsed={pub.moveUsed.includes(me.id)} sendAction={sendAction} />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
           {charId && <Portrait charId={charId} animate={pub.phase === 'aim' || pub.phase === 'shot'} className="h-44 w-36" />}
@@ -95,7 +95,16 @@ function Select({ pub, me, secs, sendAction }: { pub: WurfPublicState; me: strin
               <span className="text-[11px] font-bold text-white/70">
                 {w.icon} {w.name}
               </span>
-              {active && <span className="mt-1 text-[11px] font-bold leading-snug text-white/85">{w.desc}</span>}
+              <span className="text-[11px] font-bold text-[#8ecae6]">
+                {MOVES[c.move].icon} {MOVES[c.move].name}
+              </span>
+              {active && (
+                <span className="mt-1 text-[11px] font-bold leading-snug text-white/85">
+                  {w.desc}
+                  <br />
+                  <span className="text-[#8ecae6]">{MOVES[c.move].desc}</span>
+                </span>
+              )}
             </button>
           );
         })}
@@ -125,7 +134,10 @@ function Select({ pub, me, secs, sendAction }: { pub: WurfPublicState; me: strin
 }
 
 /** Joystick: Richtung = Wurfrichtung, Abstand = Stärke. Loslassen wirft, zurück in die Mitte bricht ab. */
-function Joystick({ charId, secs, sendAction }: { charId: string; secs: number; sendAction: Props['sendAction'] }) {
+function Joystick({ charId, secs, moveUsed, sendAction }: { charId: string; secs: number; moveUsed: boolean; sendAction: Props['sendAction'] }) {
+  const [mode, setMode] = useState<AimMode>('throw');
+  const m = MOVES[getCharacter(charId).move];
+  const isMove = mode === 'move' && !moveUsed;
   const pad = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
   const lastSent = useRef(0);
@@ -156,7 +168,7 @@ function Joystick({ charId, secs, sendAction }: { charId: string; secs: number; 
     const now = performance.now();
     if (now - lastSent.current > 60) {
       lastSent.current = now;
-      sendAction('aim', a);
+      sendAction('aim', { ...a, mode: isMove ? 'move' : 'throw' });
     }
   };
 
@@ -165,8 +177,32 @@ function Joystick({ charId, secs, sendAction }: { charId: string; secs: number; 
       <div className="text-center">
         <div className="text-2xl font-black">Du bist dran!</div>
         <div className="text-sm font-bold text-white/80">
-          {w.icon} {w.name} · noch <span className={secs <= 5 ? 'text-[#ffb703]' : ''}>{secs}s</span>
+          noch <span className={secs <= 5 ? 'text-[#ffb703]' : ''}>{secs}s</span>
         </div>
+        <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-2xl bg-black/30 p-1.5">
+          <button
+            onClick={() => {
+              haptics.play('light');
+              setMode('throw');
+              sendAction('aim', { angle: 0, power: 0, mode: 'throw' });
+            }}
+            className={`rounded-xl px-3 py-2 text-sm font-black transition ${!isMove ? 'bg-[#fb8500] shadow' : 'text-white/75'}`}
+          >
+            {w.icon} {w.name}
+          </button>
+          <button
+            disabled={moveUsed}
+            onClick={() => {
+              haptics.play('light');
+              setMode('move');
+              sendAction('aim', { angle: 0, power: 0, mode: 'move' });
+            }}
+            className={`rounded-xl px-3 py-2 text-sm font-black transition disabled:opacity-40 ${isMove ? 'bg-[#219ebc] shadow' : 'text-white/75'}`}
+          >
+            {m.icon} {moveUsed ? 'verbraucht' : m.name}
+          </button>
+        </div>
+        <p className="mt-1 max-w-xs text-xs font-bold text-white/70">{isMove ? `${m.desc} – danach darfst du noch werfen.` : w.desc}</p>
       </div>
       <div
         ref={pad}
@@ -182,8 +218,9 @@ function Joystick({ charId, secs, sendAction }: { charId: string; secs: number; 
           setKnob(null);
           if (a && a.power >= 0.15) {
             haptics.play('heavy');
-            sendAction('fire', a);
-          } else sendAction('aim', { angle: a?.angle ?? 0, power: 0 });
+            sendAction('fire', { ...a, mode: isMove ? 'move' : 'throw' });
+            if (isMove) setMode('throw');
+          } else sendAction('aim', { angle: a?.angle ?? 0, power: 0, mode: isMove ? 'move' : 'throw' });
         }}
         onPointerCancel={() => setKnob(null)}
       >
@@ -195,15 +232,15 @@ function Joystick({ charId, secs, sendAction }: { charId: string; secs: number; 
         {/* Richtungspfeil */}
         {v && v.power > 0.05 && (
           <svg className="pointer-events-none absolute inset-0 size-full overflow-visible" viewBox="-150 -150 300 300">
-            <line x1="0" y1="0" x2={knob!.x} y2={knob!.y} stroke={v.power >= 0.15 ? '#ffb703' : '#ffffff55'} strokeWidth="8" strokeLinecap="round" />
+            <line x1="0" y1="0" x2={knob!.x} y2={knob!.y} stroke={v.power >= 0.15 ? (isMove ? '#8ecae6' : '#ffb703') : '#ffffff55'} strokeWidth="8" strokeLinecap="round" />
           </svg>
         )}
         <motion.span
-          className="pointer-events-none absolute grid size-24 place-items-center rounded-full border-4 border-white bg-[#fb8500] text-3xl shadow-[0_8px_20px_rgba(0,0,0,0.4)]"
+          className={`pointer-events-none absolute grid size-24 place-items-center rounded-full border-4 border-white text-3xl ${isMove ? 'bg-[#219ebc]' : 'bg-[#fb8500]'} shadow-[0_8px_20px_rgba(0,0,0,0.4)]`}
           animate={{ x: knob?.x ?? 0, y: knob?.y ?? 0, scale: knob ? 1.05 : 1 }}
           transition={{ type: 'tween', duration: 0.03 }}
         >
-          {w.icon}
+          {isMove ? m.icon : w.icon}
         </motion.span>
       </div>
       <div className="w-full max-w-xs text-center">
@@ -214,7 +251,7 @@ function Joystick({ charId, secs, sendAction }: { charId: string; secs: number; 
         <div className="h-3 overflow-hidden rounded-full bg-black/30">
           <div className={`h-full rounded-full ${v && v.power >= 0.999 ? 'bg-[#e63946]' : 'bg-[#ffb703]'}`} style={{ width: `${(v?.power ?? 0) * 100}%` }} />
         </div>
-        <p className="mt-2 text-sm font-bold text-white/75">{knob ? (v && v.power >= 0.15 ? 'Loslassen zum Werfen!' : 'Zurück in der Mitte = abbrechen') : 'Ziehen: Richtung = Wurf, weiter = stärker'}</p>
+        <p className="mt-2 text-sm font-bold text-white/75">{knob ? (v && v.power >= 0.15 ? (isMove ? `Loslassen: ${m.name}!` : 'Loslassen zum Werfen!') : 'Zurück in der Mitte = abbrechen') : isMove ? 'Ziehen: Richtung & Weite der Bewegung' : 'Ziehen: Richtung = Wurf, weiter = stärker'}</p>
       </div>
     </div>
   );

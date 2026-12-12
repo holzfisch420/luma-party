@@ -24,6 +24,8 @@ export const wurfModule: ClientGameModule<WurfPublicState, null, WurfSettings> =
   rules: [
     'Zuerst wählen alle auf dem Handy einen von 14 Kämpfern – jeder hat eine eigene Waffe: Pfeil, Bombe, Bumerang, Luftschlag, Teleport-Stern und mehr.',
     'Reihum ist eine Person dran: Auf dem Handy den Joystick in die Wurfrichtung ziehen – je weiter, desto stärker – und loslassen. Der Fernseher zeigt die Flugbahn ein Stück als Punkte.',
+    'Jeder Kämpfer hat eine eigene Fähigkeit zur Fortbewegung (Seilpfeil, Schirmflug, Fallschirm-Abwurf, Tunnelblitz …) – einmal pro Runde im eigenen Zug, danach darfst du noch werfen. Umschalten oben am Handy.',
+    'Die Zielhilfe passt sich an: jede Waffe hat ihre eigene Punktelinie samt Einschlagkreis, bei der Fähigkeit siehst du den ganzen Weg und wo du landest.',
     'Explosive Waffen sprengen Löcher ins Gelände. Wer keinen Boden mehr hat, fällt – ins Wasser heißt: raus. Nach einer Weile steigt das Wasser.',
     'Wer als Letztes steht, gewinnt die Runde (+3). Jeder Abschuss bringt +1. Nach allen Runden gewinnt, wer die meisten Punkte hat.',
   ],

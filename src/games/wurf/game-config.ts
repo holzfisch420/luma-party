@@ -86,3 +86,69 @@ export function launchVelocity(angle: number, power: number, speedMul = 1) {
   const s = (PHYS.minSpeed + (PHYS.maxSpeed - PHYS.minSpeed) * Math.max(0, Math.min(1, power))) * speedMul;
   return { vx: Math.cos(angle) * s, vy: -Math.sin(angle) * s };
 }
+
+/**
+ * Killcam: Kurz vor einem K.O. läuft die Wiedergabe in Zeitlupe, danach ein Standbild.
+ * Server und Fernseher rechnen mit denselben Funktionen, damit die Zugdauer passt.
+ */
+export const KILLCAM = {
+  /** so viele Replay-Sekunden vor dem K.O. beginnt die Zeitlupe */
+  lead: 0.22,
+  /** echte Sekunden Zeitlupe */
+  slow: 1.7,
+  /** Tempo in der Zeitlupe */
+  rate: 0.2,
+  /** echte Sekunden Standbild danach */
+  hold: 1.3,
+} as const;
+
+/** Startzeitpunkte (Replay-Sekunden) der Killcams; K.O.s kurz nacheinander teilen sich eine */
+export function killMoments(events: readonly { t: number; type: string }[]): number[] {
+  const out: number[] = [];
+  const span = KILLCAM.slow * KILLCAM.rate;
+  for (const e of events) {
+    if (e.type !== 'death') continue;
+    const s = Math.max(0, e.t - KILLCAM.lead);
+    const last = out[out.length - 1];
+    if (last === undefined || e.t > last + span) out.push(s);
+  }
+  return out;
+}
+
+const KILL_EXTRA = KILLCAM.slow * (1 - KILLCAM.rate) + KILLCAM.hold;
+
+/** echte Dauer einer Wiedergabe inklusive Killcams */
+export function replayRealDuration(duration: number, moments: readonly number[]) {
+  return duration + moments.length * KILL_EXTRA;
+}
+
+/** echte Sekunden seit Start → Replay-Sekunden, plus welche Killcam gerade läuft */
+export function replayClock(real: number, moments: readonly number[]): { t: number; kill: number; stage: 'slow' | 'hold' | null; k: number } {
+  let off = 0;
+  for (let i = 0; i < moments.length; i++) {
+    const s = moments[i]!;
+    const rs = s + off;
+    if (real < rs) return { t: real - off, kill: -1, stage: null, k: 0 };
+    if (real < rs + KILLCAM.slow) return { t: s + (real - rs) * KILLCAM.rate, kill: i, stage: 'slow', k: (real - rs) / KILLCAM.slow };
+    if (real < rs + KILLCAM.slow + KILLCAM.hold) return { t: s + KILLCAM.slow * KILLCAM.rate, kill: i, stage: 'hold', k: (real - rs - KILLCAM.slow) / KILLCAM.hold };
+    off += KILL_EXTRA;
+  }
+  return { t: real - off, kill: -1, stage: null, k: 0 };
+}
+
+/** Geschwindigkeit der Fähigkeiten-Abwürfe */
+export const MOVE_PHYS = {
+  grappleRange: [260, 760] as const,
+  grappleSpeed: 1500,
+  pullSpeed: 950,
+  tunnelLen: [120, 460] as const,
+  tunnelSpeed: 460,
+  blinkLen: [90, 360] as const,
+  batLen: [150, 560] as const,
+  batSpeed: 760,
+  parachuteRange: 1100,
+  jetpackTime: 1.4,
+  jetpackAcc: [1250, 1750] as const,
+  slideSpeed: [320, 820] as const,
+  slideTime: 2.4,
+} as const;

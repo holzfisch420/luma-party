@@ -5,10 +5,10 @@
 import type { GameContext, GameEngine, GamePlayer, ServerGameModule, TimerHandle } from '../../server/game-engine/types';
 import type { PlayerId } from '../../shared/types/room';
 import { CHARACTER_IDS, getCharacter } from './characters';
-import { DEFAULT_WURF_SETTINGS, parseWurfSettings, PHYS, SCORE, TIMING, wurfMeta, type WurfSettings } from './game-config';
+import { DEFAULT_WURF_SETTINGS, killMoments, parseWurfSettings, PHYS, replayRealDuration, SCORE, TIMING, wurfMeta, type WurfSettings } from './game-config';
 import { simulateShot } from './logic/sim';
 import { generateTerrain, MAP_SHAPES, MAP_THEMES, spawnPoints, type MapShape, type MapTheme, type Terrain } from './logic/terrain';
-import { WURF_EVENTS, type AimEvent, type Fighter, type ShotReplay, type WurfPhase, type WurfPublicState } from './types';
+import { WURF_EVENTS, type AimEvent, type AimMode, type Fighter, type ShotReplay, type WurfPhase, type WurfPublicState } from './types';
 
 function shuffle<T>(list: T[]): T[] {
   const a = [...list];
@@ -38,7 +38,9 @@ export class WurfEngine implements GameEngine<WurfPublicState, null> {
   private order: PlayerId[] = [];
   private turn: PlayerId | null = null;
   private turnCount = 0;
-  private aim: { angle: number; power: number } | null = null;
+  private aim: { angle: number; power: number; mode: AimMode } | null = null;
+  /** Fähigkeit in dieser Runde schon benutzt */
+  private moveUsed = new Set<PlayerId>();
   private replay: ShotReplay | null = null;
   private shotId = 0;
   private scores = new Map<PlayerId, number>();
@@ -88,6 +90,7 @@ export class WurfEngine implements GameEngine<WurfPublicState, null> {
       aimHelp: this.settings.aimHelp,
       hp: this.settings.hp,
       rising: this.water < PHYS.water,
+      moveUsed: [...this.moveUsed],
     };
   }
 
@@ -120,16 +123,18 @@ export class WurfEngine implements GameEngine<WurfPublicState, null> {
       const angle = num(data.angle, -Math.PI, Math.PI);
       const power = num(data.power, 0, 1);
       if (angle === null || power === null) return;
-      this.aim = { angle, power };
+      const mode: AimMode = data.mode === 'move' && !this.moveUsed.has(playerId) ? 'move' : 'throw';
+      this.aim = { angle, power, mode };
       const f = this.fighters[playerId];
       if (f) f.facing = Math.cos(angle) >= 0 ? 1 : -1;
       if (type === 'aim') {
-        const ev: AimEvent = { id: playerId, angle, power };
+        const ev: AimEvent = { id: playerId, angle, power, mode };
         this.ctx.emit(WURF_EVENTS.aim, ev, { to: 'host' });
         return;
       }
       if (power < 0.05) return;
-      this.shoot(playerId, angle, power);
+      if (mode === 'move') this.doMove(playerId, angle, power);
+      else this.shoot(playerId, angle, power);
     }
   }
 
@@ -163,6 +168,7 @@ export class WurfEngine implements GameEngine<WurfPublicState, null> {
     this.roundWinner = null;
     this.replay = null;
     this.aim = null;
+    this.moveUsed.clear();
     const playing = this.players.filter((id) => this.connected(id));
     const spots = spawnPoints(this.terrain, playing.length, seed);
     const seats = shuffle(playing);
@@ -227,19 +233,40 @@ export class WurfEngine implements GameEngine<WurfPublicState, null> {
       return;
     }
     this.turn = next;
-    this.setPhase('aim', this.settings.aimSeconds, () => {
-      const a = this.aim;
-      if (a && a.power >= 0.1 && this.turn) this.shoot(this.turn, a.angle, a.power);
-      else this.nextTurn();
-    });
+    this.setPhase('aim', this.settings.aimSeconds, this.aimTimeout);
   }
 
-  private shoot(playerId: PlayerId, angle: number, power: number) {
+  /** Zielzeit vorbei: mit der letzten Wurfrichtung werfen, sonst aussetzen */
+  private aimTimeout = () => {
+    const a = this.aim;
+    if (a && a.mode === 'throw' && a.power >= 0.1 && this.turn) this.shoot(this.turn, a.angle, a.power);
+    else this.nextTurn();
+  };
+
+  /** Fähigkeit: bewegen statt werfen – danach darf dieselbe Person noch werfen */
+  private doMove(playerId: PlayerId, angle: number, power: number) {
     const terrain = this.terrain!;
     const before: Record<PlayerId, Fighter> = {};
     for (const [id, f] of Object.entries(this.fighters)) before[id] = { ...f };
-    const weapon = getCharacter(this.picks.get(playerId)).weapon;
-    const res = simulateShot({ terrain, fighters: this.fighters, water: this.water, shooter: playerId, weapon, angle, power, seed: Math.floor(Math.random() * 1e9) });
+    const ch = getCharacter(this.picks.get(playerId));
+    const left = this.phaseEndsAt ? (this.phaseEndsAt - this.ctx.now()) / 1000 : this.settings.aimSeconds;
+    this.moveUsed.add(playerId);
+    const res = simulateShot({ terrain, fighters: this.fighters, water: this.water, shooter: playerId, weapon: ch.weapon, angle, power, seed: Math.floor(Math.random() * 1e9), move: ch.move });
+    const replay = this.applyResult(playerId, angle, power, before, res);
+    replay.move = { kind: ch.move, end: res.moveEnd ?? 0 };
+    this.replay = replay;
+    this.turn = playerId;
+    this.aim = null;
+    // nach der Bewegung geht der Zug weiter (mit etwas Zeit obendrauf)
+    const resume = Math.max(6, Math.min(this.settings.aimSeconds, left + 3));
+    this.setPhase('shot', replayRealDuration(res.duration, killMoments(res.events)) + 0.15, () => {
+      const me = this.fighters[playerId];
+      if (!me?.alive || this.alive().length <= 1 || !this.connected(playerId)) this.nextTurn();
+      else this.setPhase('aim', resume, this.aimTimeout);
+    });
+  }
+
+  private applyResult(playerId: PlayerId, angle: number, power: number, before: Record<PlayerId, Fighter>, res: ReturnType<typeof simulateShot>): ShotReplay {
     const holesBefore = this.holes.length / 3;
     this.holes = [...this.holes, ...res.holes];
     this.fighters = res.fighters;
@@ -247,10 +274,10 @@ export class WurfEngine implements GameEngine<WurfPublicState, null> {
       this.scores.set(k.killer, (this.scores.get(k.killer) ?? 0) + SCORE.kill);
       this.kills.set(k.killer, (this.kills.get(k.killer) ?? 0) + 1);
     }
-    this.replay = {
+    return {
       id: ++this.shotId,
       shooter: playerId,
-      weapon,
+      weapon: getCharacter(this.picks.get(playerId)).weapon,
       angle,
       power,
       startedAt: this.ctx.now() + 150,
@@ -261,8 +288,18 @@ export class WurfEngine implements GameEngine<WurfPublicState, null> {
       events: res.events,
       tracks: res.tracks,
     };
+  }
+
+  private shoot(playerId: PlayerId, angle: number, power: number) {
+    const terrain = this.terrain!;
+    const before: Record<PlayerId, Fighter> = {};
+    for (const [id, f] of Object.entries(this.fighters)) before[id] = { ...f };
+    const weapon = getCharacter(this.picks.get(playerId)).weapon;
+    const res = simulateShot({ terrain, fighters: this.fighters, water: this.water, shooter: playerId, weapon, angle, power, seed: Math.floor(Math.random() * 1e9) });
+    this.replay = this.applyResult(playerId, angle, power, before, res);
     this.turn = playerId;
-    this.setPhase('shot', res.duration + 0.15, () => this.nextTurn());
+    this.aim = null;
+    this.setPhase('shot', replayRealDuration(res.duration, killMoments(res.events)) + 0.15, () => this.nextTurn());
   }
 
   private endRound() {
