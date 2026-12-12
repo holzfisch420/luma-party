@@ -16,6 +16,7 @@ import { PhotoShare } from '../photos/PhotoShare';
 import { PhotoModeration } from '../photos/PhotoModeration';
 import { PHOTO_GAME_IDS } from '../../shared/photos';
 import { PhoneRemote } from '../game-menu/PhoneRemote';
+import { PenaltyEditor } from '../penalty/Penalty';
 import { TileArt } from '../launcher/TileArt';
 import { PlayerAvatar } from '../lobby/PlayerAvatar';
 import { PlayerList } from '../lobby/PlayerList';
@@ -150,6 +151,10 @@ export function MobileLobby({ room, me, status, onLeave }: { room: RoomSnapshot;
             </div>
           </div>
         )}
+      </section>
+
+      <section className="mt-8">
+        <PenaltyEditor room={room} canEdit={room.controllerId === me.id} />
       </section>
 
       {!photoGame && (

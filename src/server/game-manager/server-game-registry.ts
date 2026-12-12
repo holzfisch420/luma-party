@@ -22,6 +22,8 @@ import { vollmondServerModule } from '../../games/vollmond/game-engine';
 import { schachServerModule } from '../../games/schach/game-engine';
 import { muehleServerModule } from '../../games/muehle/game-engine';
 import { kinoServerModule } from '../../games/kino/game-engine';
+import { farbblitzServerModule } from '../../games/farbblitz/game-engine';
+import { tschauServerModule } from '../../games/tschau/game-engine';
 
 const modules = new Map<string, ServerGameModule<any>>();
 
@@ -57,3 +59,5 @@ registerServerGame(vollmondServerModule);
 registerServerGame(schachServerModule);
 registerServerGame(muehleServerModule);
 registerServerGame(kinoServerModule);
+registerServerGame(farbblitzServerModule);
+registerServerGame(tschauServerModule);

@@ -1,3 +1,4 @@
+import { PenaltyReveal } from '../../components/penalty/Penalty';
 import { LogOut, MonitorX } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 
@@ -113,10 +114,16 @@ function PlayerResults({ room, meId, canControl, onLeave, onError }: { room: Roo
   const restart = () => emitWithAck('room:restartGame').catch((e: Error) => onError(e.message));
   const back = () => getSocket().emit('room:backToLauncher');
   if (ResultsView) {
-    return <ResultsView room={room} results={results} device="player" meId={meId} canControl={canControl} onRestart={restart} onBack={back} />;
+    return (
+      <>
+        <ResultsView room={room} results={results} device="player" meId={meId} canControl={canControl} onRestart={restart} onBack={back} />
+        <PenaltyReveal room={room} results={results} device="player" meId={meId} />
+      </>
+    );
   }
   return (
     <div className="relative min-h-dvh safe-pt">
+      <PenaltyReveal room={room} results={results} device="player" meId={meId} />
       <GameResults compact meId={meId} results={results} gameName={getGameMeta(results.gameId)?.name ?? 'Spiel'} canControl={canControl} onRestart={restart} onBack={back} />
       <Button variant="ghost" size="sm" className="absolute right-3 top-3 z-10 bg-white/80" icon={<LogOut className="size-4" />} onClick={onLeave}>
         Verlassen

@@ -45,6 +45,8 @@ export interface ClientToServerEvents {
   /** Willkommensbildschirm öffnen/schließen (Fernseher oder Spielleitung) */
   'room:setWelcome': (data: { open: boolean }) => void;
   'room:setHostControl': (data: { enabled: boolean }) => void;
+  /** Strafe für den letzten Platz (Spielleitung oder Fernseher), leer = aus */
+  'room:setPenalty': (data: { text: string }) => void;
   'room:updateSettings': (data: { gameId: string; settings: unknown }, ack?: Ack) => void;
   'room:startGame': (ack?: Ack) => void;
   'room:restartGame': (ack?: Ack) => void;

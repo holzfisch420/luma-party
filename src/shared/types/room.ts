@@ -40,6 +40,8 @@ export interface RoomSnapshot {
   photoCounts: Record<PlayerId, number>;
   /** Fotos, die noch auf die Freigabe der Spielleitung warten */
   photoPending: number;
+  /** Strafe für den letzten Platz am Spielende (z. B. „1 Bier“), leer = aus */
+  penalty: string;
   serverTime: number;
 }
 

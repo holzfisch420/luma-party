@@ -67,6 +67,7 @@ export class Room implements SessionHost {
   private hostHasControl = false;
   private menu: { gameId: string; view: string } | null = null;
   private welcome = true;
+  private penalty = '';
   readonly photos = new PhotoStore();
   private settings: Record<string, unknown> = {};
   private session: GameSession | null = null;
@@ -113,6 +114,7 @@ export class Room implements SessionHost {
       welcome: this.welcome,
       photoCounts: this.photos.counts(this.controllerId()),
       photoPending: this.pendingPhotos().length,
+      penalty: this.penalty,
       serverTime: Date.now(),
     };
   }
@@ -380,6 +382,14 @@ export class Room implements SessionHost {
     if (this.phase !== 'lobby' || this.welcome === open) return;
     this.welcome = open;
     if (open) this.menu = null;
+    this.broadcast();
+  }
+
+  /** Strafe für den letzten Platz */
+  setPenalty(text: string): void {
+    const t = text.replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (t === this.penalty) return;
+    this.penalty = t;
     this.broadcast();
   }
 

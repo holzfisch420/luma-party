@@ -24,6 +24,8 @@ import { vollmondModule } from './vollmond';
 import { schachModule } from './schach';
 import { muehleModule } from './muehle';
 import { kinoModule } from './kino';
+import { farbblitzModule } from './farbblitz';
+import { tschauModule } from './tschau';
 
 const modules = new Map<string, ClientGameModule>();
 
@@ -50,6 +52,8 @@ registerClientGame(vollmondModule);
 registerClientGame(schachModule);
 registerClientGame(muehleModule);
 registerClientGame(kinoModule);
+registerClientGame(farbblitzModule);
+registerClientGame(tschauModule);
 
 export function getClientGame(id: string | null | undefined): ClientGameModule | undefined {
   return id ? modules.get(id) : undefined;

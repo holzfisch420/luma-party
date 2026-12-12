@@ -22,6 +22,8 @@ import { kinoMeta } from './kino/game-config';
 import { wasMeta } from './wasistdas/game-config';
 import { wessenMeta } from './wessen/game-config';
 import { flitzerMeta } from './flitzer/game-config';
+import { farbblitzMeta } from './farbblitz/game-config';
+import { tschauMeta } from './tschau/game-config';
 
 export const GAME_CATALOG: GameMeta[] = [
   // zuerst die Favoriten, in dieser Reihenfolge
@@ -33,6 +35,8 @@ export const GAME_CATALOG: GameMeta[] = [
   wasMeta,
   wessenMeta,
   // danach der Rest
+  farbblitzMeta,
+  tschauMeta,
   vollmondMeta,
   imposterMeta,
   echtMeta,

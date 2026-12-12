@@ -1,3 +1,4 @@
+import { PenaltyBadge, PenaltyReveal } from '../../components/penalty/Penalty';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MonitorX, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
@@ -71,6 +72,7 @@ export function HostApp() {
           {room.phase === 'lobby' && <HomeScreen room={room} status={status} onOpenMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />}
           {room.phase === 'playing' && <HostGameScreen room={room} onMenu={() => setMenuOpen(true)} />}
           {room.phase === 'results' && <ResultsSound />}
+          {room.phase === 'results' && results && <PenaltyReveal room={room} results={results} device="host" />}
           {room.phase === 'results' && results && (
             ResultsView ? (
               <ResultsView room={room} results={results} device="host" canControl onRestart={restart} onBack={back} />
@@ -82,6 +84,7 @@ export function HostApp() {
           )}
         </motion.div>
       </AnimatePresence>
+      {room.phase === 'lobby' && !room.menu && <PenaltyBadge room={room} />}
       <HostMenu room={room} open={menuOpen} onClose={() => setMenuOpen(false)} onNewRoom={() => void newRoom()} />
     </>
   );
