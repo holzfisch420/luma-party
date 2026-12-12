@@ -22,6 +22,8 @@ import { ScriptStore } from './storage/script-store';
 import { createScriptRouter } from './routes/scripts';
 import { StatementStore } from './storage/statement-store';
 import { createStatementRouter } from './routes/statements';
+import { createRallyeMapRouter } from './routes/rallye-maps';
+import { RallyeMapStore } from './storage/rallye-map-store';
 import { createPosterRouter, PosterService } from './kino/posters';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -90,6 +92,8 @@ export async function startServer(portOrOptions: number | ServerOptions = PORT) 
   await scripts.load();
   const statements = new StatementStore(store);
   await statements.load();
+  const rallyeMaps = new RallyeMapStore(store);
+  await rallyeMaps.load();
 
   const app = express();
   app.disable('x-powered-by');
@@ -99,6 +103,7 @@ export async function startServer(portOrOptions: number | ServerOptions = PORT) 
   app.use('/api/scripts', createScriptRouter(scripts, { publicMode, tokens }));
   app.use(express.json({ limit: '256kb' }));
   app.use('/api/statements', createStatementRouter(statements, { publicMode, tokens }));
+  app.use('/api/rallye-maps', createRallyeMapRouter(rallyeMaps, { publicMode, tokens }));
 
   const httpServer = createServer(app);
   const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
@@ -107,7 +112,7 @@ export async function startServer(portOrOptions: number | ServerOptions = PORT) 
     pingInterval: 10_000,
     pingTimeout: 8_000,
   });
-  const rooms = new RoomManager(io, { wordLists, accounts, tokens, scripts, statements });
+  const rooms = new RoomManager(io, { wordLists, accounts, tokens, scripts, statements, rallyeMaps });
   registerSocketHandlers(io, rooms, { publicMode });
 
   app.get('/api/health', (_req, res) => {

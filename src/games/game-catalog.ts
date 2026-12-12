@@ -11,7 +11,7 @@ import { huhnMeta } from './huhn/game-config';
 import { echtMeta } from './echt/game-config';
 import { larpMeta } from './larp/game-config';
 import { wurfMeta } from './wurf/game-config';
-import { racerMeta } from './racer/game-config';
+import { rallyeMeta } from './rallye/game-config';
 import { ploppMeta } from './plopp/game-config';
 import { wortMeta } from './wort/game-config';
 import { klingenMeta } from './klingen/game-config';
@@ -46,7 +46,7 @@ export const GAME_CATALOG: GameMeta[] = [
   echtMeta,
   larpMeta,
   wortMeta,
-  racerMeta,
+  rallyeMeta,
   huhnMeta,
   wurfMeta,
   theaterMeta,

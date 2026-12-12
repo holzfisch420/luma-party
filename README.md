@@ -224,30 +224,34 @@ Bluff-Spiel für **3–12 Spieler** im mysteriösen Look (dunkel, violetter Nebe
 - Wörter und **Kategorien wie beim Montagsmaler** – direkt im Startbildschirm auswählbar.
 - Einstellungen: Runden, Hinweisrunden (1–3), Diskussionszeit, Kategorie für alle sichtbar.
 
-### Kurvenrausch
-Low-Poly-Rennspiel für **1–8 Spieler** im Stil von PolyTrack/Trackmania – eigener Code, eigene Strecken, eigene Autos
-(das verlinkte PolyTrack-Repo ist ein Abbild des urheberrechtlich geschützten Originals und wird nicht verwendet).
+### Mini-Rallye
+Rennspiel von oben für **1–8 Spieler** mit eingebautem **Strecken-Editor** (eigenes Spiel, eigene Grafik und Physik).
 
-- **8 Strecken** mit Schwierigkeit 1–5: Übungsoval, Turbo-Speedway (Turbo-Felder), Hügelring (Höhenunterschiede),
-  Haarnadel-Alpen (Schnee, enge Kehren), Achterbahn (Acht mit Brücke), Küstenstraße (Sprint ohne Bande über dem Meer),
-  Canyon-Sprint (schmal) und Gipfelsturm bei Nacht. Rundkurse mit Runden, Sprints mit Ziel.
-- **Strecke wählen** im Startbildschirm – am Fernseher oder auf dem Handy des Spielleiters (einzelne Strecken,
-  „nur …“, alle; der Reihe nach von leicht nach schwer oder Zufall).
-- **Splitscreen** für alle (1 = Vollbild, 2 = übereinander, 3–4 = 2×2, 5–6 = 3×2, 7–8 = 4×2) mit eigener Anzeige je
-  Ansicht (Platz, Runde/Fortschritt, Zeit, km/h, „Falsche Richtung!“). Alternativ **gemeinsame Kamera** mit Rangliste.
-  Minikarte mit allen Autos.
-- **Handy-Controller** (quer): **Neigen wie ein Lenkrad** (Bewegungssensor; auf dem iPhone mit Erlaubnis-Abfrage,
-  nur über https) mit großen Pedalen für Gas und Bremse, „Mitte“ zum Kalibrieren und „Lenkung umkehren“ – oder
-  umschaltbar auf **klassisch: Lenk-Joystick, Gas, Bremse**. „Reset“ setzt zum letzten Checkpoint zurück. Vibration bei
-  Checkpoints, Ziel und Absturz.
-- **Physik** (Server, 60 Hz): Arcade-Fahrverhalten mit Driften (bremsen in der Kurve), Turbo-Feldern, Steigungen,
-  Banden (man gleitet ab statt hängen zu bleiben), Abschnitten ohne Bande (runterfallen → zurück zum Checkpoint) und
-  Zusammenstößen zwischen den Autos (abschaltbar). Punkte je Platz 10/8/6/5/4/3/2/1, 25 s Frist nach dem Ersten.
-- **Performance vor Grafik:** Three.js nur auf dem Fernseher und erst beim Start nachgeladen; ein Renderer für alle
-  Ansichten (Scissor), Strecke in einer einzigen Geometrie, Bäume/Häuser als Instanzen, keine Schatten, kein
-  Antialiasing, Nebel begrenzt die Sichtweite (bei vielen Ansichten kürzer), Auflösung passt sich der Bildrate an.
-  Strecken werden aus Kontrollpunkten berechnet – Server und Fernseher erzeugen dieselbe Strecke, übertragen werden
-  nur Autopositionen (30 Hz, interpoliert).
+- **Steuerung ganz einfach:** Gas gibt das Auto selbst. Auf dem Handy ist die linke Hälfte „links“, die rechte
+  Hälfte „rechts“, beide zusammen bremsen (langsam: rückwärts). „Zurück auf Strecke“ setzt aufs letzte sichere Feld.
+  Am Computer gehen auch die Pfeiltasten.
+- **Untergründe:** Strasse, rot-weisse Randsteine, Sand (bremst), Wasser (man versinkt und startet kurz danach neu),
+  Booster (schiessen nach vorn), Start/Ziel-Linie. Daneben je nach Welt: Gras/Sand bremst, Eis rutscht, im Weltall und
+  über den Wolken fällt man ins Nichts, im Vulkan versinkt man in der Lava.
+- **9 Welten:** Graslandschaft, Wüste, Eislandschaft, Weltall, Wolken, Vulkan, Strand, Herbstwald, Stadt bei Nacht.
+- **10 eingebaute Strecken** – eine pro Welt plus ein kurzer Sprint.
+- **Strecken-Editor** (Menüpunkt „Strecken-Editor“ – auf dem Handy der Spielleitung oder am Fernseher mit Maus):
+  quadratisches Raster in S/M/L, malen durch Antippen oder Wischen, gleiche Teile verbinden sich automatisch zu
+  abgerundeten Flächen. Kategorien: **Strecke** (Strasse, Randstein, Sand, Wasser, Booster, Start/Ziel),
+  **Blöcke in 10 Farben**, **Tribünen** (mit jubelnden Zuschauern) und **Deko** mit eigenen Hitboxen (Busch, Kaktus,
+  Stein, Baum, Palme, Reifenstapel, Hütchen, Heuballen, Fass, Schneemann, Asteroid, Kristall, Leuchtsäule, Blumen ohne
+  Hitbox). Werkzeuge: Malen, Radieren, Füllen, Drehen, Rückgängig/Wiederholen, Richtung für Booster/Start/Tribüne.
+  Name, Welt, Grösse und Runden im Streckenblatt. Eine Live-Prüfung zeigt, ob die Strecke fahrbar ist (geschlossene
+  Runde, Platz für die Startaufstellung). Der Entwurf erscheint live auf dem anderen Gerät.
+- **Speichern & Auswählen:** Strecken werden auf dem Server gespeichert (online privat pro Gerät/Konto, im LAN für
+  alle) und sind sofort ausgewählt. Unter „Strecken wählen“ gibt es Vorschaubilder aller eingebauten und eigenen
+  Strecken; eingebaute lassen sich als Kopie bearbeiten. „Testfahrt“ startet direkt ein Rennen auf dem Entwurf.
+- **Fernseher:** ganze Strecke im Blick, Namensschilder über den Autos, Startampel, Bremsspuren, Staub, Funken bei
+  Zusammenstössen, Spritzer/Lava/Sternenstaub beim Versinken, Booster-Flammen, jubelnde Tribünen, Konfetti im Ziel,
+  Rangliste und Ergebnis mit bester Rundenzeit. Punkte je Platz 10/8/6/5/4/3/2/1, 20 s Frist nach dem Ersten.
+- **Technik:** Physik auf dem Server (60 Hz), Autopositionen gehen mit 30 Hz an den Fernseher und werden dort
+  interpoliert. Der Rundenfortschritt wird aus einer Distanzkarte ab der Startlinie berechnet, daher funktionieren
+  beliebige selbst gebaute Strecken.
 
 ### Hügelflitzer
 Seitenansicht-Rennen für **1–8 Spieler** mit selbst gezeichneten Karts (eigenes Spiel, eigene Physik).
