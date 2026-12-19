@@ -47,6 +47,9 @@ export interface ClientToServerEvents {
   'room:setHostControl': (data: { enabled: boolean }) => void;
   /** Strafe für den letzten Platz (Spielleitung oder Fernseher), leer = aus */
   'room:setPenalty': (data: { text: string }) => void;
+  /** Party-Pokal: Siegerehrung zeigen/schließen bzw. für einen neuen Abend zurücksetzen */
+  'room:showCup': (data: { open: boolean }) => void;
+  'room:resetCup': () => void;
   'room:updateSettings': (data: { gameId: string; settings: unknown }, ack?: Ack) => void;
   'room:startGame': (ack?: Ack) => void;
   'room:restartGame': (ack?: Ack) => void;

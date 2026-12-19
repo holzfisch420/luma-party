@@ -18,6 +18,7 @@ import type {
   RoomSnapshot,
 } from '../../shared/types/room';
 import { sanitizeText } from '../../shared/utils/text';
+import { applyCup, emptyCup, type CupState } from '../../shared/cup';
 import type { AvatarConfig } from '../../shared/avatar';
 import { DEFAULT_GAME_ID, getGameMeta } from '../../games/game-catalog';
 import type { EmitTarget, FinalScores, GamePhoto, GamePlayer, GameServices } from '../game-engine/types';
@@ -68,6 +69,9 @@ export class Room implements SessionHost {
   private menu: { gameId: string; view: string } | null = null;
   private welcome = true;
   private penalty = '';
+  /** Party-Pokal: Gesamtwertung über alle Spiele des Abends */
+  private cup: CupState = emptyCup();
+  private cupOpen = false;
   readonly photos = new PhotoStore();
   private settings: Record<string, unknown> = {};
   private session: GameSession | null = null;
@@ -115,6 +119,8 @@ export class Room implements SessionHost {
       photoCounts: this.photos.counts(this.controllerId()),
       photoPending: this.pendingPhotos().length,
       penalty: this.penalty,
+      cup: this.cup,
+      cupOpen: this.cupOpen,
       serverTime: Date.now(),
     };
   }
@@ -393,6 +399,27 @@ export class Room implements SessionHost {
     this.broadcast();
   }
 
+  /** Siegerehrung des Party-Pokals auf dem Fernseher zeigen / schließen */
+  showCup(open: boolean): void {
+    if (this.phase === 'playing') open = false;
+    if (open && this.cup.games === 0) return;
+    if (this.cupOpen === open) return;
+    this.cupOpen = open;
+    this.broadcast();
+  }
+
+  /** neuer Abend: Pokal zurücksetzen */
+  resetCup(): void {
+    this.cup = emptyCup();
+    this.cupOpen = false;
+    this.broadcast();
+  }
+
+  /** nur für Tests */
+  cupState(): CupState {
+    return this.cup;
+  }
+
   setHostControl(enabled: boolean): void {
     this.hostHasControl = enabled;
     this.broadcast();
@@ -428,6 +455,7 @@ export class Room implements SessionHost {
       this.results = null;
       this.menu = null;
       this.welcome = false;
+      this.cupOpen = false;
       this.effectUsed.clear();
       this.selectedGameId = gameId;
       this.broadcast();
@@ -544,6 +572,7 @@ export class Room implements SessionHost {
     this.session?.dispose();
     this.session = null;
     this.results = buildResults(gameId, this.getGamePlayers(), result);
+    this.cup = applyCup(this.cup, this.results) ?? this.cup;
     this.phase = 'results';
     this.broadcast();
     // Statistik für angemeldete Spieler
@@ -597,5 +626,6 @@ export function buildResults(gameId: string, players: GamePlayer[], result: Fina
     winnerIds: entries.length && top > 0 ? entries.filter((e) => e.score === top).map((e) => e.playerId) : [],
     finishedAt: Date.now(),
     summary: result.summary,
+    ...(result.participants ? { participants: result.participants } : {}),
   };
 }

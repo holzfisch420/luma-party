@@ -1,4 +1,5 @@
 import { PenaltyReveal } from '../../components/penalty/Penalty';
+import { CupCard, CupPhoneOverlay } from '../../components/cup/PartyCup';
 import { LogOut, MonitorX } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 
@@ -63,7 +64,8 @@ export function PlayerApp() {
       <ReconnectBanner status={status} />
       {room.phase === 'lobby' && <MobileLobby room={room} me={me} status={status} onLeave={leave} />}
       {room.phase === 'playing' && <PlayerGame room={room} me={me} canControl={canControl} />}
-      {room.phase === 'results' && room.results && <PlayerResults room={room} meId={me.id} canControl={canControl} onLeave={leave} onError={(m) => toast(m, 'error')} />}
+      {room.phase === 'results' && room.results && <PlayerResults room={room} meId={me.id} meName={me.name} canControl={canControl} onLeave={leave} onError={(m) => toast(m, 'error')} />}
+      {room.phase !== 'playing' && <CupPhoneOverlay room={room} meName={me.name} canControl={canControl} />}
     </>
   );
 }
@@ -108,7 +110,7 @@ function PlayerGame({ room, me, canControl }: { room: RoomSnapshot; me: PublicPl
   );
 }
 
-function PlayerResults({ room, meId, canControl, onLeave, onError }: { room: RoomSnapshot; meId: string; canControl: boolean; onLeave: () => void; onError: (m: string) => void }) {
+function PlayerResults({ room, meId, meName, canControl, onLeave, onError }: { room: RoomSnapshot; meId: string; meName: string; canControl: boolean; onLeave: () => void; onError: (m: string) => void }) {
   const results = room.results!;
   const ResultsView = getClientGame(results.gameId)?.ResultsView;
   const restart = () => emitWithAck('room:restartGame').catch((e: Error) => onError(e.message));
@@ -125,6 +127,13 @@ function PlayerResults({ room, meId, canControl, onLeave, onError }: { room: Roo
     <div className="relative min-h-dvh safe-pt">
       <PenaltyReveal room={room} results={results} device="player" meId={meId} />
       <GameResults compact meId={meId} results={results} gameName={getGameMeta(results.gameId)?.name ?? 'Spiel'} canControl={canControl} onRestart={restart} onBack={back} />
+      {room.cup.games > 0 && (
+        <div className="relative z-10 -mt-4 px-5 pb-8">
+          <div className="mx-auto max-w-md">
+            <CupCard room={room} meName={meName} canControl={canControl} tone="dark" />
+          </div>
+        </div>
+      )}
       <Button variant="ghost" size="sm" className="absolute right-3 top-3 z-10 bg-white/80" icon={<LogOut className="size-4" />} onClick={onLeave}>
         Verlassen
       </Button>

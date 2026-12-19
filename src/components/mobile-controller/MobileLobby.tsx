@@ -17,6 +17,7 @@ import { PhotoModeration } from '../photos/PhotoModeration';
 import { PHOTO_GAME_IDS } from '../../shared/photos';
 import { PhoneRemote } from '../game-menu/PhoneRemote';
 import { PenaltyEditor } from '../penalty/Penalty';
+import { CupCard } from '../cup/PartyCup';
 import { TileArt } from '../launcher/TileArt';
 import { PlayerAvatar } from '../lobby/PlayerAvatar';
 import { PlayerList } from '../lobby/PlayerList';
@@ -100,6 +101,13 @@ export function MobileLobby({ room, me, status, onLeave }: { room: RoomSnapshot;
       {!room.hostConnected && (
         <div className="mt-5 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700">
           <MonitorOff className="size-5 shrink-0" /> Der Fernseher ist gerade nicht verbunden.
+        </div>
+      )}
+
+      {/* Party-Pokal: Gesamtwertung des Abends */}
+      {room.cup.games > 0 && !room.menu && (
+        <div className="mt-4">
+          <CupCard room={room} meName={me.name} canControl={canSelect} />
         </div>
       )}
 

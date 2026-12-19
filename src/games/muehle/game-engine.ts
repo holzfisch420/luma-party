@@ -84,7 +84,7 @@ export class MuehleEngine implements GameEngine<MuehlePublicState, null> {
       scores[this.players.b] = 1;
     }
     const why = { pieces: 'nur noch zwei Steine', blocked: 'kein Zug mehr möglich', draw: 'Remis (50 Züge ohne Mühle)', resign: 'aufgegeben', left: 'Gegner hat verlassen' };
-    this.ctx.endGame({ scores, summary: `${this.endReason ? why[this.endReason] : ''} · Sieg 3 Punkte, Remis 1` });
+    this.ctx.endGame({ scores, summary: `${this.endReason ? why[this.endReason] : ''} · Sieg 3 Punkte, Remis 1`, participants: [this.players.w, this.players.b] });
   }
 
   onPlayerLeft(p: GamePlayer): void {

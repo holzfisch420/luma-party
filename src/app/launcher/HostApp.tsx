@@ -1,4 +1,5 @@
 import { PenaltyBadge, PenaltyReveal } from '../../components/penalty/Penalty';
+import { CupCeremony, CupChip } from '../../components/cup/PartyCup';
 import { AnimatePresence, motion } from 'framer-motion';
 import { MonitorX, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
@@ -85,6 +86,8 @@ export function HostApp() {
         </motion.div>
       </AnimatePresence>
       {room.phase === 'lobby' && !room.menu && <PenaltyBadge room={room} />}
+      {room.phase === 'results' && <CupChip room={room} where="results" />}
+      <CupCeremony room={room} />
       <HostMenu room={room} open={menuOpen} onClose={() => setMenuOpen(false)} onNewRoom={() => void newRoom()} />
     </>
   );

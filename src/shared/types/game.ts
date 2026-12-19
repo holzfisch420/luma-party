@@ -48,4 +48,6 @@ export interface GameResults {
   finishedAt: number;
   /** optionaler Untertitel, z. B. "3 Runden · 24 Wörter" */
   summary?: string;
+  /** wer wirklich mitgespielt hat (fehlt = alle) */
+  participants?: string[];
 }

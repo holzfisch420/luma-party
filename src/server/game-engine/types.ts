@@ -61,6 +61,8 @@ export interface GamePhoto {
 export interface FinalScores {
   scores: Record<PlayerId, number>;
   summary?: string;
+  /** wer wirklich mitgespielt hat (z. B. bei Duellen) – sonst alle; zählt für den Party-Pokal */
+  participants?: PlayerId[];
 }
 
 export interface GameContext {

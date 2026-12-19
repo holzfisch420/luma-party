@@ -1,5 +1,6 @@
 import type { GameResults } from './game';
 import type { AvatarConfig } from '../avatar';
+import type { CupState } from '../cup';
 
 export type PlayerId = string;
 
@@ -42,6 +43,10 @@ export interface RoomSnapshot {
   photoPending: number;
   /** Strafe für den letzten Platz am Spielende (z. B. „1 Bier“), leer = aus */
   penalty: string;
+  /** Party-Pokal: Gesamtwertung des Abends über alle Spiele */
+  cup: CupState;
+  /** Siegerehrung des Pokals wird gerade am Fernseher gezeigt */
+  cupOpen: boolean;
   serverTime: number;
 }
 

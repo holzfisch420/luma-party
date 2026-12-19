@@ -21,7 +21,9 @@ const MEDAL = ['#f5c542', '#c9d3de', '#e0a272'];
 const MEDAL_TEXT = ['#c99a12', '#7d8a99', '#b0682c'];
 
 /** Rangliste mit Siegertreppchen und Konfetti in den Farben des Spiels. */
-export function GameResults({ results, gameName, canControl, onRestart, onBack, compact, meId }: Props) {
+export function GameResults({ results: all, gameName, canControl, onRestart, onBack, compact, meId }: Props) {
+  // Duelle (z. B. Schach): Zuschauende nicht auf dem Treppchen zeigen
+  const results = useMemo(() => (all.participants ? { ...all, entries: all.entries.filter((e) => all.participants!.includes(e.playerId)) } : all), [all]);
   const theme = getGameMeta(results.gameId)?.theme ?? { from: '#1fb3d4', to: '#7be0f5', accent: '#1fb3d4' };
   const winners = results.entries.filter((e) => results.winnerIds.includes(e.playerId));
   const title = winners.length === 0 ? 'Unentschieden' : winners.length === 1 ? `${winners[0]!.name} gewinnt!` : `${winners.map((w) => w.name).join(' & ')} gewinnen!`;

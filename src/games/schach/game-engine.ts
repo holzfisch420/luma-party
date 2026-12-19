@@ -179,7 +179,7 @@ export class SchachEngine implements GameEngine<SchachPublicState, null> {
       agreed: 'Remis vereinbart',
       left: 'Gegner hat das Spiel verlassen',
     };
-    this.ctx.endGame({ scores, summary: `${why[r.reason]} · ${Math.ceil(this.chess.history().length / 2)} Züge · Sieg 3 Punkte, Remis 1` });
+    this.ctx.endGame({ scores, summary: `${why[r.reason]} · ${Math.ceil(this.chess.history().length / 2)} Züge · Sieg 3 Punkte, Remis 1`, participants: [this.players.w, this.players.b] });
   }
 
   onPlayerLeft(p: GamePlayer): void {

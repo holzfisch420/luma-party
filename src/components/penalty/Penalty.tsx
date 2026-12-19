@@ -29,10 +29,13 @@ export function penaltyEmoji(text: string): string {
 
 /** wer hat verloren (letzter Platz, nur wenn nicht alle gleich) */
 export function penaltyLosers(results: GameResults): string[] {
-  if (results.entries.length < 2) return [];
-  const worst = Math.max(...results.entries.map((e) => e.rank));
-  if (worst <= 1) return [];
-  return results.entries.filter((e) => e.rank === worst).map((e) => e.playerId);
+  // Zuschauende (z. B. beim Schach-Duell) bekommen keine Strafe
+  const only = results.participants ? new Set(results.participants) : null;
+  const entries = only ? results.entries.filter((e) => only.has(e.playerId)) : results.entries;
+  if (entries.length < 2) return [];
+  const worst = Math.max(...entries.map((e) => e.rank));
+  if (worst <= Math.min(...entries.map((e) => e.rank))) return [];
+  return entries.filter((e) => e.rank === worst).map((e) => e.playerId);
 }
 
 /** Eingabe am Handy der Spielleitung (andere sehen nur, was gilt) */

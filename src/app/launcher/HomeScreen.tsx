@@ -1,4 +1,5 @@
-import { BookOpen, HelpCircle, Maximize, QrCode as QrIcon, Settings, Users } from 'lucide-react';
+import { BookOpen, HelpCircle, Maximize, QrCode as QrIcon, Settings, Trophy, Users } from 'lucide-react';
+import { showCup } from '../../components/cup/PartyCup';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppTileArt } from '../../components/launcher/AppTileArt';
 import { HomeDock, type DockItem } from '../../components/launcher/HomeDock';
@@ -98,8 +99,10 @@ export function HomeScreen({ room, status, onOpenMenu, menuOpen }: { room: RoomS
     { id: 'help', label: 'Hilfe', icon: HelpCircle, color: '#36a9f0', onClick: () => setSheet('help') },
     { id: 'settings', label: 'Einstellungen', icon: Settings, color: '#8a939d', onClick: onOpenMenu },
   ];
+  // Party-Pokal erst, wenn schon ein Spiel gezählt hat
+  if (room.cup.games > 0) dock.splice(dock.length - 1, 0, { id: 'cup', label: `Party-Pokal · ${room.cup.entries[0]?.name ?? ''} führt`, icon: Trophy, color: '#e0a82e', onClick: () => showCup(true) });
 
-  const keyboard = !room.welcome && !room.menu && !sheet && !menuOpen && !qrZoom;
+  const keyboard = !room.cupOpen && !room.welcome && !room.menu && !sheet && !menuOpen && !qrZoom;
 
   const controllerName = !room.hostHasControl && room.controllerId ? room.players.find((p) => p.id === room.controllerId)?.name : null;
   const qrCorner = (

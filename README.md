@@ -408,6 +408,16 @@ Trinkspiel-Party für **2–16 Personen** – jede Runde ein anderes Spiel, der 
 In der Lobby legt die Spielleitung fest, was wer verliert machen muss (z. B. „1 Bier“, „10 Liegestütze“ oder eigener
 Text). Am Ende jedes Spiels zeigen Fernseher und Handys mit Blaulicht und Sirene, wen es trifft.
 
+### Party-Pokal (Gesamtwertung des Abends)
+Jedes beendete Spiel zählt automatisch in eine Gesamtwertung über alle Spiele des Raums: 10 · 7 · 5 · 4 · 3 · 2 Punkte
+für die Plätze 1–6, danach 1 Punkt fürs Mitmachen (geteilte Plätze = gleiche Punkte; bei Duellen wie Schach zählen nur
+die beiden Spielenden). Wer neu beitritt und denselben Namen nimmt, behält seine Punkte.
+- Fernseher: nach jedem Spiel ein Pokal-Hinweis (wer führt, wer aufgestiegen ist), im Home-Menü ein Pokal-Knopf.
+- Siegerehrung: großer Pokal, erst der alte Stand, dann überholen sich die Balken, +Punkte, Auf-/Abstiegspfeile,
+  Krone für die Führung, Feuerwerk und Fanfare. Schließen mit Esc oder per Handy.
+- Handy: eigener Pokalplatz mit Ausklapp-Rangliste; die Spielleitung startet die Siegerehrung oder setzt den Pokal für
+  einen neuen Abend zurück.
+
 ### Couch-Match (Film- & Serien-Tinder)
 
 Gemeinsam entscheiden, was ihr schaut (1–12 Spieler).

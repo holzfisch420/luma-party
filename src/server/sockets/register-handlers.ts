@@ -245,6 +245,16 @@ export function registerSocketHandlers(io: TypedServer, rooms: RoomManager, opts
       if (room && room.canControl(socket) && typeof data?.text === 'string') room.setPenalty(data.text);
     });
 
+    socket.on('room:showCup', (data) => {
+      const room = currentRoom();
+      if (room && room.canControl(socket)) room.showCup(Boolean(data?.open));
+    });
+
+    socket.on('room:resetCup', () => {
+      const room = currentRoom();
+      if (room && room.canControl(socket)) room.resetCup();
+    });
+
     socket.on('room:setHostControl', (data) => {
       const room = currentRoom();
       if (!room || !room.isHost(socket)) return;
