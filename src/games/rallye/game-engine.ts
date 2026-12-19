@@ -14,6 +14,6 @@ export const rallyeServerModule: ServerGameModule<RallyeSettings> = {
     return null;
   },
   createEngine(ctx, settings) {
-    return new RallyeEngine(ctx, settings, (id) => ctx.services.rallyeMaps?.get(id));
+    return new RallyeEngine(ctx, settings, (id) => ctx.services.rallyeMaps?.get(id), ctx.services.rallyeRecords);
   },
 };

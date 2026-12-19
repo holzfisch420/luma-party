@@ -26,8 +26,11 @@ export const rallyeModule: ClientGameModule<RallyePublic, RallyePrivate, RallyeS
   rules: [
     'Gas gibt das Auto von selbst. Linke Handyhälfte lenkt links, rechte Hälfte lenkt rechts – beide zusammen bremsen (und fahren langsam rückwärts).',
     'Sand bremst, Booster schiessen dich nach vorn. Im Wasser, in der Lava oder im Nichts versinkst du und startest kurz danach wieder auf der Strecke.',
+    'Sprungschanzen: mit Tempo gerade drauf – in der Luft fliegst du über Wasser, Lava und Abgründe. Wer zu langsam oder schräg springt, landet im Nass.',
+    'Extra-Kisten ❓ geben ein zufälliges Extra – hinten eher Angriff, vorne eher Verteidigung. Einsetzen mit dem runden Knopf oder nach oben wischen: 🔥 Nitro, 🛢️ Ölfleck (hinter dir), 🚀 Zielrakete (jagt das Auto vor dir), 🛡️ Schild (hält einen Treffer ab), ⚡ Schockwelle (wirbelt alle in der Nähe herum).',
+    'Computerfahrer 🤖 füllen das Feld auf (Einstellungen). Kommt jemand Neues dazu, macht ein Computer Platz. Jede Strecke merkt sich den schnellsten Rundenrekord.',
     'Wer zuerst alle Runden fährt, gewinnt das Rennen. Punkte je Platz: 10, 8, 6, 5, 4, 3, 2, 1. Nach dem ersten Zieleinlauf bleiben 20 Sekunden.',
-    'Im Strecken-Editor malst du auf einem Raster: Strasse, Randsteine, Sand, Wasser, Booster, Start/Ziel, Blöcke in 10 Farben, Tribünen und Deko. Gleiche Teile verbinden sich von selbst.',
+    'Im Strecken-Editor malst du auf einem Raster: Strasse, Randsteine, Sand, Wasser, Booster, Schanzen, Extra-Kisten, Start/Ziel, Blöcke in 10 Farben, Tribünen und Deko. Gleiche Teile verbinden sich von selbst.',
   ],
   spectating: ({ public: p }, me) => {
     const r = p.racers.find((x) => x.playerId === me);

@@ -5,8 +5,8 @@
 import { playSfx } from '../../../../app/audio/sfx';
 import { CAR_COLORS } from '../../game-config';
 import { getTheme, type RallyeMap } from '../../map';
-import { drawAnimated, drawCar, drawMap } from '../../render';
-import { FLAG, type CarFrame, type RallyeFrame, type RallyeFx } from '../../types';
+import { drawAnimated, drawCar, drawMap, drawOil, drawRocket } from '../../render';
+import { FLAG, type CarFrame, type RallyeFrame, type RallyeFx, type RallyeWorld } from '../../types';
 
 interface Particle {
   x: number;
@@ -27,6 +27,7 @@ export interface CarState {
   a: number;
   speed: number;
   flags: number;
+  z: number;
 }
 
 const DELAY = 90;
@@ -49,6 +50,8 @@ export class RallyeScene {
   private cheer = 0;
   private shakeT = 0;
   private shakeP = 0;
+  private world: RallyeWorld | null = null;
+  private emptyBoxes = new Set<number>();
   /** Serverzeit-Versatz (Serverzeit = Date.now() + offset) */
   offset = 0;
   /** Namen je Startplatz */
@@ -78,6 +81,8 @@ export class RallyeScene {
     this.frames = [];
     this.parts = [];
     this.prevCars.clear();
+    this.world = null;
+    this.emptyBoxes.clear();
     this.staticLayer = null;
     this.skid = null;
   }
@@ -195,6 +200,67 @@ export class RallyeScene {
         this.cheer = Math.max(this.cheer, 0.6);
         break;
       }
+      case 'jump':
+        playSfx('whoosh', { vol: 0.45, rate: 1.1, vary: 0.15 });
+        break;
+      case 'land':
+        this.burst(fx.x, fx.y, 'dust', 10, ['rgba(255,255,255,0.7)', 'rgba(120,100,80,0.5)'], 1.8, 0.12, 0.6);
+        this.shake(3);
+        playSfx('bonk', { vol: 0.35, rate: 0.8, vary: 0.1 });
+        break;
+      case 'pickup':
+        this.burst(fx.x, fx.y, 'star', 12, ['#c77dff', '#ffd166', '#4cc9f0', '#ff70a6', '#ffffff'], 2.6, 0.08, 0.6);
+        this.parts.push({ x: fx.x, y: fx.y, vx: 0, vy: 0, life: 0.4, max: 0.4, size: 0.7, color: '#ffffff', kind: 'ring' });
+        playSfx('bubble-2', { vol: 0.5, vary: 0.2 });
+        break;
+      case 'use': {
+        const c = this.carAt(fx.s);
+        if (fx.it === 'nitro') {
+          if (c) this.burst(c.x, c.y, 'flame', 22, ['#ffd166', '#ff7b00', '#ff2e00'], 2.4, 0.12, 0.5);
+          playSfx('powerup', { vol: 0.5 });
+        } else if (fx.it === 'oil') playSfx('slide-down', { vol: 0.4, rate: 0.7 });
+        else if (fx.it === 'rocket') playSfx('whoosh-big', { vol: 0.55, rate: 1.2 });
+        else if (fx.it === 'shield') {
+          if (c) this.parts.push({ x: c.x, y: c.y, vx: 0, vy: 0, life: 0.5, max: 0.5, size: 0.9, color: '#7ad7ff', kind: 'ring' });
+          playSfx('powerup', { vol: 0.45, rate: 0.8 });
+        }
+        break;
+      }
+      case 'shock':
+        for (let k = 0; k < 3; k++) this.parts.push({ x: fx.x, y: fx.y, vx: 0, vy: 0, life: 0.6 + k * 0.15, max: 0.6 + k * 0.15, size: 3.4, color: k % 2 ? '#ffffff' : '#ffd23f', kind: 'ring' });
+        this.burst(fx.x, fx.y, 'spark', 30, ['#ffd23f', '#ffffff', '#fff3b0'], 5, 0.06, 0.5);
+        this.shake(14);
+        playSfx('explosion-small', { vol: 0.6, rate: 1.3 });
+        break;
+      case 'boom':
+        this.burst(fx.x, fx.y, 'flame', 30, ['#ffd166', '#ff7b00', '#ff2e00', '#ffffff'], 3.4, 0.14, 0.7);
+        this.burst(fx.x, fx.y, 'smoke', 10, ['#555', '#777'], 1.2, 0.28, 1.1);
+        this.parts.push({ x: fx.x, y: fx.y, vx: 0, vy: 0, life: 0.5, max: 0.5, size: 1.4, color: '#ffd166', kind: 'ring' });
+        this.shake(12);
+        playSfx('explosion-small', { vol: 0.7 });
+        break;
+      case 'hit': {
+        const c = this.carAt(fx.s);
+        if (c) this.burst(c.x, c.y, 'star', 14, ['#ffffff', '#ffd166', color(fx.s)], 2.8, 0.09, 0.7);
+        playSfx('crash', { vol: 0.5, rate: 1.2, vary: 0.15 });
+        break;
+      }
+      case 'block': {
+        const c = this.carAt(fx.s);
+        if (c) {
+          this.parts.push({ x: c.x, y: c.y, vx: 0, vy: 0, life: 0.6, max: 0.6, size: 1.2, color: '#7ad7ff', kind: 'ring' });
+          this.burst(c.x, c.y, 'spark', 16, ['#7ad7ff', '#ffffff'], 3, 0.06, 0.5);
+        }
+        playSfx('success', { vol: 0.5, rate: 1.5 });
+        break;
+      }
+      case 'record': {
+        const c = this.carAt(fx.s);
+        if (c) this.burst(c.x, c.y, 'star', 30, ['#ffd166', '#ffffff', '#06d6a0'], 3.2, 0.1, 1.1);
+        playSfx('fanfare', { vol: 0.5, rate: 1.15 });
+        this.cheer = Math.max(this.cheer, 1);
+        break;
+      }
       case 'finish': {
         const c = this.carAt(fx.s);
         if (c) {
@@ -224,6 +290,10 @@ export class RallyeScene {
         break;
       }
     const k = b.t === a.t ? 1 : Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
+    if (b.w !== this.world) {
+      this.world = b.w ?? null;
+      this.emptyBoxes = new Set(b.w?.b ?? []);
+    }
     const prev = new Map<number, CarFrame>(a.c.map((c) => [c[0], c]));
     return b.c.map((c) => {
       const p = prev.get(c[0]) ?? c;
@@ -240,6 +310,7 @@ export class RallyeScene {
         a: (p[3] + da * kk) / 1000,
         speed: c[4] / 10,
         flags: c[5],
+        z: ((p[6] ?? 0) + ((c[6] ?? 0) - (p[6] ?? 0)) * kk) / 100,
       };
     });
   }
@@ -276,15 +347,17 @@ export class RallyeScene {
     ctx.drawImage(this.skid!, 0, 0);
     ctx.scale(this.cell, this.cell);
     this.cheer = Math.max(0, this.cheer - dt * 0.6);
-    drawAnimated(ctx, m, t, Math.min(1, this.cheer));
-
     const cars = this.sample();
+    drawAnimated(ctx, m, t, Math.min(1, this.cheer), this.emptyBoxes);
+    // Ölflecken
+    const w = this.world;
+    if (w) for (let i = 0; i < w.o.length; i += 2) drawOil(ctx, w.o[i]! / 100, w.o[i + 1]! / 100, t, i);
     this.latest = new Map(cars.map((c) => [c.slot, c]));
     // Bremsspuren & Staub
     const sk = this.skidCtx!;
     for (const c of cars) {
       const p = this.prevCars.get(c.slot);
-      if (p && !(c.flags & FLAG.sink) && Math.hypot(c.x - p.x, c.y - p.y) < 0.6) {
+      if (p && !(c.flags & (FLAG.sink | FLAG.air)) && Math.hypot(c.x - p.x, c.y - p.y) < 0.6) {
         if (c.flags & FLAG.skid || (c.flags & FLAG.offroad && c.speed > 1.5)) {
           sk.strokeStyle = c.flags & FLAG.offroad ? 'rgba(60,40,20,0.10)' : 'rgba(20,20,20,0.22)';
           sk.lineWidth = 0.06;
@@ -311,7 +384,8 @@ export class RallyeScene {
 
     // Partikel (unter den Autos: Staub, Ringe)
     this.stepParticles(dt, false);
-    // Autos
+    // Autos (springende obenauf)
+    cars.sort((p, q) => p.z - q.z);
     for (const c of cars) {
       const color = CAR_COLORS[c.slot % CAR_COLORS.length]!;
       let scale = 1;
@@ -328,8 +402,24 @@ export class RallyeScene {
         }
       }
       if (c.flags & FLAG.ghost) alpha *= 0.45 + 0.35 * Math.sin(t * 25);
-      drawCar(ctx, c.x, c.y, c.a + (c.flags & FLAG.sink && c.flags & FLAG.void ? (now % 2000) / 120 : 0), color, { boost: !!(c.flags & FLAG.boost), scale: scale * 1.25, alpha, t });
+      drawCar(ctx, c.x, c.y, c.a + (c.flags & FLAG.sink && c.flags & FLAG.void ? (now % 2000) / 120 : 0), color, { boost: !!(c.flags & FLAG.boost), scale: scale * 1.25, alpha, t, z: c.z, shield: !!(c.flags & FLAG.shield) });
+      // Sterne über dem Kopf nach einem Treffer
+      if (c.flags & FLAG.spin) {
+        for (let k = 0; k < 3; k++) {
+          const a = t * 7 + (k / 3) * Math.PI * 2;
+          this.star(c.x + Math.cos(a) * 0.32, c.y - 0.12 + Math.sin(a) * 0.14, 0.09, k % 2 ? '#ffd166' : '#ffffff');
+        }
+      }
     }
+    // Raketen
+    if (w)
+      for (let i = 0; i < w.k.length; i += 3) {
+        const x = w.k[i]! / 100;
+        const y = w.k[i + 1]! / 100;
+        const a = w.k[i + 2]! / 1000;
+        drawRocket(ctx, x, y, a, t);
+        if (Math.random() < 0.9) this.parts.push({ x: x - Math.cos(a) * 0.25, y: y - Math.sin(a) * 0.25, vx: (Math.random() - 0.5) * 0.4, vy: (Math.random() - 0.5) * 0.4, life: 0.5, max: 0.5, size: 0.08, color: 'rgba(230,230,230,0.7)', kind: 'smoke' });
+      }
     this.stepParticles(dt, true);
 
     // Namensschilder & „falsche Richtung“
@@ -344,7 +434,7 @@ export class RallyeScene {
         const color = CAR_COLORS[c.slot % CAR_COLORS.length]!;
         ctx.font = `900 ${0.34}px Nunito, system-ui, sans-serif`;
         const w = Math.min(3, ctx.measureText(name).width + 0.24);
-        const y = c.y - 0.42;
+        const y = c.y - 0.42 - c.z * 0.45;
         ctx.globalAlpha = c.flags & FLAG.finished ? 0.6 : 0.92;
         ctx.fillStyle = 'rgba(0,0,0,0.55)';
         ctx.beginPath();
@@ -363,6 +453,18 @@ export class RallyeScene {
       ctx.restore();
     }
     ctx.restore();
+  }
+
+  private star(x: number, y: number, s: number, color: string) {
+    const ctx = this.ctx;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? s * 0.45 : s;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    ctx.fill();
   }
 
   private stepParticles(dt: number, top: boolean) {

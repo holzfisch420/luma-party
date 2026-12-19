@@ -185,3 +185,152 @@ describe('Mini-Rallye Streckenspeicher', () => {
     expect(store.get(saved.id!)).toBeUndefined();
   });
 });
+
+describe('Mini-Rallye Schanzen & Extras', () => {
+  it('Schanze trägt über Wasser, ohne zu versinken', () => {
+    // gerade Strasse mit Wasserlücke, davor eine Schanze
+    let m = { ...emptyMap('M', 'gras'), name: 'Sprung' };
+    for (let x = 0; x < m.w; x++) for (const y of [6, 7]) m = withCell(m, x, y, { tile: 'r' });
+    for (const y of [6, 7]) {
+      m = withCell(m, 10, y, { tile: 'j', rot: 1 });
+      m = withCell(m, 11, y, { tile: 'w' });
+      m = withCell(m, 12, y, { tile: 'w' });
+    }
+    const t = new Track(m);
+    const c = newCar(4.5, 6.5, 0, m);
+    const ev: string[] = [];
+    let maxH = 0;
+    for (let i = 0; i < 60 * 3; i++) {
+      stepCar(c, t, true, (e) => ev.push(e.t));
+      maxH = Math.max(maxH, c.airT);
+    }
+    expect(ev).toContain('jump');
+    expect(ev).toContain('land');
+    expect(ev).not.toContain('sink');
+    expect(c.x).toBeGreaterThan(14);
+    expect(maxH).toBeGreaterThan(0.3);
+  });
+
+  it('Fortschritts-Karte springt über die Lücke einer Schanze', () => {
+    for (const id of ['b:schanzen', 'b:krater']) {
+      const a = analyze(getBuiltin(id)!);
+      expect(a.ok, id).toBe(true);
+      expect(a.lapLen).toBeGreaterThan(40);
+    }
+  });
+
+  it('Kiste gibt ein Extra, Einsatz und Treffer funktionieren', () => {
+    const s = setup(2, { races: 1, maps: ['b:ring'], items: true });
+    s.engine.start();
+    s.advance(7000);
+    const [a, b] = [s.eng.racers.get('p0'), s.eng.racers.get('p1')];
+    // Kiste unter Auto A
+    const m = s.eng.track.map;
+    const box = m.tiles.indexOf('i');
+    a.car.x = (box % m.w) + 0.5;
+    a.car.y = Math.floor(box / m.w) + 0.5;
+    s.eng.step();
+    expect(a.item).not.toBeNull();
+    expect(s.engine.getPrivateState('p0')?.item).toBe(a.item);
+    expect(s.engine.getPrivateState('p0')?.itemRollUntil).not.toBeNull();
+    // erst nach dem Auswürfeln einsetzbar
+    s.engine.handleAction('p0', 'item', {});
+    expect(a.item).not.toBeNull();
+    s.eng.simMs += 2000;
+    // Schild schützt vor der Schockwelle
+    a.item = 'shock';
+    b.car.x = a.car.x + 1;
+    b.car.y = a.car.y;
+    b.car.shieldT = 5;
+    s.engine.handleAction('p0', 'item', {});
+    expect(a.item).toBeNull();
+    expect(b.car.shieldT).toBe(0);
+    expect(b.car.spinT).toBe(0);
+    // ohne Schild dreht es
+    a.item = 'shock';
+    s.engine.handleAction('p0', 'item', {});
+    expect(b.car.spinT).toBeGreaterThan(0);
+    // Ölfleck hinter A trifft B
+    b.car.spinT = 0;
+    a.item = 'oil';
+    s.engine.handleAction('p0', 'item', {});
+    const oil = s.eng.oils[0];
+    expect(oil).toBeTruthy();
+    b.car.x = oil.x;
+    b.car.y = oil.y;
+    b.car.vx = b.car.vy = 0;
+    s.eng.step();
+    expect(b.car.spinT).toBeGreaterThan(0);
+    expect(s.eng.oils).toHaveLength(0);
+    // Frames enthalten den Welt-Zustand
+    s.eng.emitFrame();
+    const last = s.events.filter((e) => e.name === 'frame').at(-1)!.payload;
+    expect(last.w.b.length).toBeGreaterThan(0);
+  });
+
+  it('Zielrakete jagt das Auto davor', () => {
+    const s = setup(2, { races: 1, maps: ['b:kurz'], items: true });
+    s.engine.start();
+    s.advance(7000);
+    const [a, b] = [s.eng.racers.get('p0'), s.eng.racers.get('p1')];
+    // B liegt vorne
+    b.car.prog = a.car.prog + 6;
+    b.car.x = a.car.x + 3;
+    b.car.y = a.car.y + 0.6;
+    b.car.vx = b.car.vy = a.car.vx = a.car.vy = 0;
+    a.item = 'rocket';
+    a.itemReadyAt = 0;
+    s.engine.handleAction('p0', 'item', {});
+    expect(s.eng.rockets).toHaveLength(1);
+    for (let i = 0; i < 90 && s.eng.rockets.length; i++) {
+      b.car.vx = b.car.vy = 0;
+      s.eng.step();
+    }
+    expect(s.eng.rockets).toHaveLength(0);
+    expect(b.car.spinT).toBeGreaterThan(0);
+  });
+
+  it('Computerfahrer füllen auf, fahren mit und zählen nicht in die Punkte', () => {
+    const s = setup(1, { races: 1, maps: ['b:kurz'], cpus: 3, cpuLevel: 'hard' });
+    s.engine.start();
+    const st = s.engine.getPublicState();
+    expect(st.racers).toHaveLength(4);
+    expect(st.racers.filter((r) => r.cpu)).toHaveLength(3);
+    expect(st.racers.find((r) => r.cpu)?.name).toMatch(/🤖/);
+    let guard = 0;
+    while (!s.ended() && guard++ < 20_000) s.advance(50, () => botInput(s.eng.racers.get('p0').car, s.eng.track));
+    const end = s.ended();
+    expect(end).toBeTruthy();
+    expect(Object.keys(end.scores)).toEqual(['p0']);
+    expect([...s.eng.racers.values()].some((r: any) => r.cpu && r.finishMs !== null)).toBe(true);
+  });
+
+  it('volles Feld: neue Person ersetzt einen Computerfahrer', () => {
+    const s = setup(1, { races: 1, maps: ['b:ring'], cpus: 7 });
+    s.engine.start();
+    expect(s.engine.getPublicState().racers).toHaveLength(8);
+    s.engine.onPlayerJoined({ id: 'neu', name: 'Neu', avatarColor: '#fff', isConnected: true, joinedAt: 9, avatar: null } as GamePlayer);
+    const st = s.engine.getPublicState();
+    expect(st.racers).toHaveLength(8);
+    expect(st.racers.find((r) => r.playerId === 'neu')?.slot).toBeGreaterThanOrEqual(0);
+  });
+
+  it('Rundenrekorde werden pro Strecken-Inhalt gespeichert', async () => {
+    const { MemoryDocumentStore } = await import('../src/server/storage/document-store');
+    const { RallyeRecordStore } = await import('../src/server/storage/rallye-record-store');
+    const { mapKey } = await import('../src/games/rallye/map');
+    const doc = new MemoryDocumentStore();
+    const rec = new RallyeRecordStore(doc);
+    const m = getBuiltin('b:ring')!;
+    const k = mapKey(m);
+    expect(mapKey(withCell(m, 0, 0, { obj: 'B' }))).not.toBe(k);
+    expect(rec.submit(k, 12_000, 'Anna')).toBe(true);
+    expect(rec.submit(k, 13_000, 'Ben')).toBe(false);
+    expect(rec.submit(k, 11_000, 'Ben')).toBe(true);
+    expect(rec.get(k)).toEqual({ ms: 11_000, name: 'Ben' });
+    await new Promise((r) => setTimeout(r, 0));
+    const rec2 = new RallyeRecordStore(doc);
+    await rec2.load();
+    expect(rec2.get(k)?.name).toBe('Ben');
+  });
+});

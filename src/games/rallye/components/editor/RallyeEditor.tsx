@@ -29,9 +29,11 @@ const CATS: { id: Cat; label: string }[] = [
   { id: 'stands', label: 'Tribüne' },
   { id: 'deco', label: 'Deko' },
 ];
-const TRACK_ITEMS = ['r', 'c', 's', 'w', 'b', 'S'] as const;
+const TRACK_ITEMS = ['r', 'c', 's', 'w', 'b', 'j', 'i', 'S'] as const;
 const DECO = OBJ_DEFS.filter((d) => d.kind === 'deco');
-const ROTATABLE = new Set(['b', 'S', 'T']);
+const ROTATABLE = new Set(['b', 'S', 'T', 'j']);
+/** Teile, die wie Strasse in Fahrtrichtung gezeigt werden */
+const ON_ROAD = new Set(['S', 'b', 'j', 'i']);
 const DIR_ICONS = [ArrowUp, ArrowRight, ArrowDown, ArrowLeft];
 
 const itemName = (cat: Cat, ch: string) => (cat === 'track' ? TILE_INFO[ch as keyof typeof TILE_INFO]?.name : OBJ_DEFS.find((d) => d.char === ch)?.name) ?? ch;
@@ -52,8 +54,8 @@ function ItemIcon({ cat, ch, theme, rot }: { cat: Cat; ch: string; theme: string
     let m = emptyMap('S', theme);
     m = { ...m, w: 3, h: 3, tiles: '.........', objs: '.........', rot: String(rot).repeat(9) };
     if (cat === 'track') {
-      const horiz = ch === 'S' || ch === 'b' ? rot % 2 === 1 : true;
-      for (let k = 0; k < 3; k++) m = withCell(m, horiz ? k : 1, horiz ? 1 : k, { tile: ch === 'S' || ch === 'b' ? 'r' : ch });
+      const horiz = ON_ROAD.has(ch) && ch !== 'i' ? rot % 2 === 1 : true;
+      for (let k = 0; k < 3; k++) m = withCell(m, horiz ? k : 1, horiz ? 1 : k, { tile: ON_ROAD.has(ch) ? 'r' : ch });
       m = withCell(m, 1, 1, { tile: ch, rot });
     } else m = withCell(m, 1, 1, { obj: ch, rot });
     drawMap(ctx, m);
@@ -150,7 +152,8 @@ function Editor({ room, gameId, settings, onChange, disabled, device }: MenuView
     const ch = item[cat];
     if (mode === 'erase') return eraseObj ? withCell(m, x, y, { obj: '.' }) : withCell(m, x, y, { tile: '.', obj: '.' });
     if (cat === 'track') {
-      if (ch === 'S' || ch === 'b') return withCell(m, x, y, { tile: ch, rot, obj: '.' });
+      if (ch === 'S' || ch === 'b' || ch === 'j') return withCell(m, x, y, { tile: ch, rot, obj: '.' });
+      if (ch === 'i') return withCell(m, x, y, { tile: ch, obj: '.' });
       return withCell(m, x, y, { tile: ch });
     }
     return withCell(m, x, y, { obj: ch, rot });
@@ -347,7 +350,7 @@ function Editor({ room, gameId, settings, onChange, disabled, device }: MenuView
             <Icon className="size-5" strokeWidth={3} />
           </button>
         ))}
-        {!needsRot && <span className="text-[10px] font-bold text-white/60">nur für Start, Booster, Tribüne</span>}
+        {!needsRot && <span className="text-[10px] font-bold text-white/60">nur für Start, Booster, Schanze, Tribüne</span>}
       </div>
     </div>
   );
@@ -406,7 +409,7 @@ function Editor({ room, gameId, settings, onChange, disabled, device }: MenuView
           {paletteEl}
           {wide && (
             <p className="text-xs font-bold leading-relaxed text-white/55">
-              Tipp: Über das Raster wischen malt ganze Strassen. Gleiche Teile verbinden sich automatisch. Start/Ziel und Booster zeigen in die gewählte Richtung – mit „Drehen“ lassen sie sich nachträglich drehen.
+              Tipp: Über das Raster wischen malt ganze Strassen. Gleiche Teile verbinden sich automatisch. Start/Ziel, Booster und Schanzen zeigen in die gewählte Richtung – mit „Drehen“ lassen sie sich nachträglich drehen. Schanzen brauchen dahinter eine Lücke (Wasser, Lava, Abgrund) von höchstens 4 Feldern und dann wieder Strecke.
             </p>
           )}
         </div>

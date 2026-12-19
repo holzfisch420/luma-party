@@ -234,13 +234,24 @@ Rennspiel von oben für **1–8 Spieler** mit eingebautem **Strecken-Editor** (e
   Booster (schiessen nach vorn), Start/Ziel-Linie. Daneben je nach Welt: Gras/Sand bremst, Eis rutscht, im Weltall und
   über den Wolken fällt man ins Nichts, im Vulkan versinkt man in der Lava.
 - **9 Welten:** Graslandschaft, Wüste, Eislandschaft, Weltall, Wolken, Vulkan, Strand, Herbstwald, Stadt bei Nacht.
-- **10 eingebaute Strecken** – eine pro Welt plus ein kurzer Sprint.
+- **Sprungschanzen:** mit Tempo gerade drauf, und das Auto fliegt (grösser, mit Schatten) über Wasser, Lava oder
+  Abgründe. In der Luft keine Kontrolle – wer zu langsam springt, landet im Nass.
+- **Extras aus Kisten** (abschaltbar): 🔥 Nitro, 🛢️ Ölfleck (hinter dir), 🚀 Zielrakete (jagt das Auto vor dir,
+  explodiert an Wänden), 🛡️ Schild (hält einen Treffer ab), ⚡ Schockwelle (wirbelt alle in der Nähe herum). Hinten gibt
+  es eher Angriff, vorne eher Verteidigung. Auf dem Handy erscheint ein runder Extra-Knopf mit Würfel-Animation
+  (oder nach oben wischen). Treffer lassen das Auto mit Sternchen über dem Kopf herumwirbeln.
+- **Computerfahrer:** 0–7 🤖 füllen das Feld bis 8 Autos auf (Stärke Gemütlich/Flott/Profi), setzen selbst Extras
+  ein und zählen nicht für die Punkte. Kommt jemand Neues dazu, macht ein Computer Platz.
+- **Rundenrekorde:** pro Strecken-Inhalt dauerhaft gespeichert (wird die Strecke geändert, beginnt der Rekord neu).
+  Anzeige im Intro und oben im Rennen, „NEUER REKORD!“ mit Feuerwerk.
+- **12 eingebaute Strecken** – eine pro Welt, ein kurzer Sprint und zwei Sprungstrecken (Schanzen-Himmel, Kraterspringen).
 - **Strecken-Editor** (Menüpunkt „Strecken-Editor“ – auf dem Handy der Spielleitung oder am Fernseher mit Maus):
   quadratisches Raster in S/M/L, malen durch Antippen oder Wischen, gleiche Teile verbinden sich automatisch zu
-  abgerundeten Flächen. Kategorien: **Strecke** (Strasse, Randstein, Sand, Wasser, Booster, Start/Ziel),
+  abgerundeten Flächen. Kategorien: **Strecke** (Strasse, Randstein, Sand, Wasser, Booster, Sprungschanze,
+  Extra-Kiste, Start/Ziel),
   **Blöcke in 10 Farben**, **Tribünen** (mit jubelnden Zuschauern) und **Deko** mit eigenen Hitboxen (Busch, Kaktus,
   Stein, Baum, Palme, Reifenstapel, Hütchen, Heuballen, Fass, Schneemann, Asteroid, Kristall, Leuchtsäule, Blumen ohne
-  Hitbox). Werkzeuge: Malen, Radieren, Füllen, Drehen, Rückgängig/Wiederholen, Richtung für Booster/Start/Tribüne.
+  Hitbox). Werkzeuge: Malen, Radieren, Füllen, Drehen, Rückgängig/Wiederholen, Richtung für Booster/Schanze/Start/Tribüne.
   Name, Welt, Grösse und Runden im Streckenblatt. Eine Live-Prüfung zeigt, ob die Strecke fahrbar ist (geschlossene
   Runde, Platz für die Startaufstellung). Der Entwurf erscheint live auf dem anderen Gerät.
 - **Speichern & Auswählen:** Strecken werden auf dem Server gespeichert (online privat pro Gerät/Konto, im LAN für

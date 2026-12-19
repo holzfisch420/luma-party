@@ -14,6 +14,7 @@ import type { TokenService } from '../accounts/tokens';
 import type { ScriptStore } from '../storage/script-store';
 import type { StatementStore } from '../storage/statement-store';
 import type { RallyeMapStore } from '../storage/rallye-map-store';
+import type { RallyeRecordStore } from '../storage/rallye-record-store';
 import type { AvatarConfig } from '../../shared/avatar';
 
 export interface GamePlayer {
@@ -45,6 +46,7 @@ export interface GameServices {
   scripts: ScriptStore;
   statements: StatementStore;
   rallyeMaps?: RallyeMapStore;
+  rallyeRecords?: RallyeRecordStore;
 }
 
 /** ein Foto aus der Galerie einer mitspielenden Person (bereits verkleinert) */

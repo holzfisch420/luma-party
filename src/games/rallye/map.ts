@@ -3,14 +3,15 @@
  *
  * Eine Karte ist ein Raster aus quadratischen Feldern mit drei gleich langen Zeichenketten:
  *   tiles – Untergrund: . Boden · r Strasse · c Randstein · w Wasser · s Sand · b Booster · S Start/Ziel
+ *           j Sprungschanze · i Extra-Kiste
  *   objs  – Objekte:    . nichts · 0–9 Block (Farbe) · T Tribüne · Buchstaben = Deko (siehe OBJ_DEFS)
- *   rot   – Drehung 0–3 (0 = hoch, 1 = rechts, 2 = runter, 3 = links) für Start, Booster, Tribüne
+ *   rot   – Drehung 0–3 (0 = hoch, 1 = rechts, 2 = runter, 3 = links) für Start, Booster, Schanze, Tribüne
  * Gleiche Felder verbinden sich beim Zeichnen zu einer abgerundeten Fläche.
  */
 import { z } from 'zod';
 
-export type TileChar = '.' | 'r' | 'c' | 'w' | 's' | 'b' | 'S';
-export const TILE_CHARS: TileChar[] = ['.', 'r', 'c', 'w', 's', 'b', 'S'];
+export type TileChar = '.' | 'r' | 'c' | 'w' | 's' | 'b' | 'S' | 'j' | 'i';
+export const TILE_CHARS: TileChar[] = ['.', 'r', 'c', 'w', 's', 'b', 'S', 'j', 'i'];
 
 export const TILE_INFO: Record<Exclude<TileChar, '.'>, { name: string; color: string }> = {
   r: { name: 'Strasse', color: '#4a4e5a' },
@@ -19,7 +20,12 @@ export const TILE_INFO: Record<Exclude<TileChar, '.'>, { name: string; color: st
   s: { name: 'Sand', color: '#e9c46a' },
   b: { name: 'Booster', color: '#ff9f1c' },
   S: { name: 'Start/Ziel', color: '#ffffff' },
+  j: { name: 'Sprungschanze', color: '#ffd23f' },
+  i: { name: 'Extra-Kiste', color: '#c77dff' },
 };
+
+/** Sprungschanze: wie weit (Felder) die Fortschritts-Karte über eine Lücke springen darf */
+export const JUMP_REACH = 5;
 
 // ---------------------------------------------------------------- Themen
 
@@ -189,6 +195,8 @@ export function surfaceAt(m: RallyeMap, theme: Theme, x: number, y: number): Sur
   switch (t) {
     case 'r':
     case 'S':
+    case 'j':
+    case 'i':
       return { max: 5.4, grip: 9, hazard: null, boost: false, cost: 1 };
     case 'c':
       return { max: 5.1, grip: 9, hazard: null, boost: false, cost: 1 };
@@ -235,9 +243,9 @@ export interface Analysis {
   grid: { x: number; y: number; a: number }[];
 }
 
-const ROADISH = new Set(['r', 'c', 'b', 'S', 's']);
+export const ROADISH = new Set(['r', 'c', 'b', 'S', 's', 'j', 'i']);
 /** Kosten für die Fortschritts-Karte: nur auf der Strecke (Boden zählt nicht – sonst Abkürzung um die Linie) */
-const TRACK_COST: Record<string, number> = { r: 1, c: 1, b: 1, S: 1, s: 1.6 };
+const TRACK_COST: Record<string, number> = { r: 1, c: 1, b: 1, S: 1, s: 1.6, j: 1, i: 1 };
 
 /**
  * Start/Ziel-Linie finden (alle S-Felder, quer zur Fahrtrichtung über die ganze Strassenbreite verlängert),
@@ -319,6 +327,29 @@ export function analyze(m: RallyeMap): Analysis {
           open.push(ni);
         }
       }
+    // Sprungschanze: über die Lücke in Schanzenrichtung zum nächsten Streckenfeld
+    if (m.tiles[cur] === 'j') {
+      const [jx, jy] = DIRS[Number(m.rot[cur])]!;
+      let gap = false;
+      for (let k = 1; k <= JUMP_REACH; k++) {
+        const x = cx + jx * k;
+        const y = cy + jy * k;
+        if (!inside(m, x, y) || solidCell(m, x, y)) break;
+        const c = TRACK_COST[tileAt(m, x, y)];
+        if (c === undefined) {
+          gap = true;
+          continue;
+        }
+        if (!gap) break;
+        const ni = idx(m, x, y);
+        const d = field[cur]! + k;
+        if (!done[ni] && d < field[ni]!) {
+          field[ni] = d;
+          open.push(ni);
+        }
+        break;
+      }
+    }
   }
   let lapLen = 0;
   for (const b of behind) if (Number.isFinite(field[b]!)) lapLen = Math.max(lapLen, field[b]! + 1);
@@ -366,4 +397,15 @@ export function progressAt(m: RallyeMap, a: Analysis, x: number, y: number): num
   if (!inside(m, cx, cy)) return NaN;
   const v = a.field[idx(m, cx, cy)]!;
   return Number.isFinite(v) ? v : NaN;
+}
+
+/** kurzer Schlüssel für den Inhalt einer Strecke (Rundenrekorde) */
+export function mapKey(m: RallyeMap): string {
+  let h = 0x811c9dc5;
+  const str = `${m.theme}|${m.w}x${m.h}|${m.tiles}|${m.objs}|${m.rot}`;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${m.w}${m.h}-${(h >>> 0).toString(36)}`;
 }

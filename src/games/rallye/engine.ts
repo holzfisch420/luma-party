@@ -5,10 +5,37 @@
 import type { GameContext, GameEngine, GamePlayer, TimerHandle } from '../../server/game-engine/types';
 import type { PlayerId } from '../../shared/types/room';
 import { BUILTIN_MAPS, getBuiltin } from './builtins';
-import { MAX_CARS, PLACE_POINTS, TIMING, type RallyeSettings } from './game-config';
-import { analyze, rallyeMapSchema, type RallyeMap } from './map';
-import { carCollisions, DT, newCar, respawn, stepCar, totalProgress, Track, type SimCar } from './physics';
-import { FLAG, RALLYE_FRAME, type CarFrame, type RallyeFx, type RallyePhase, type RallyePrivate, type RallyePublic } from './types';
+import { botInput } from './bot';
+import { CPU_NAMES, CPU_POWER, ITEM_ROLL_MS, MAX_CARS, PLACE_POINTS, TIMING, type RallyeSettings } from './game-config';
+import { analyze, idx, inside, mapKey, rallyeMapSchema, solidCell, type RallyeMap } from './map';
+import { airHeight, carCollisions, DT, newCar, respawn, stepCar, totalProgress, Track, type SimCar } from './physics';
+import { FLAG, RALLYE_FRAME, type CarFrame, type ItemKind, type RallyeFx, type RallyePhase, type RallyePrivate, type RallyePublic } from './types';
+
+/** Rundenrekorde (Server-Dienst; in Tests weggelassen) */
+export interface RecordBook {
+  get(key: string): { ms: number; name: string } | undefined;
+  submit(key: string, ms: number, name: string): boolean;
+}
+
+interface Oil {
+  x: number;
+  y: number;
+  owner: number;
+  armAt: number;
+  until: number;
+}
+interface Rocket {
+  x: number;
+  y: number;
+  a: number;
+  owner: number;
+  target: PlayerId | null;
+  bornAt: number;
+}
+
+const ITEM_KINDS: ItemKind[] = ['nitro', 'oil', 'rocket', 'shield', 'shock'];
+const ROCKET_SPEED = 9.5;
+const SHOCK_R = 3.4;
 
 interface Racer {
   playerId: PlayerId;
@@ -20,6 +47,10 @@ interface Racer {
   finishMs: number | null;
   lapStart: number;
   bestLapMs: number | null;
+  cpu: { power: number; useAt: number } | null;
+  name: string | null;
+  item: ItemKind | null;
+  itemReadyAt: number;
 }
 
 /** gespeicherte Strecke laden (eingebaut, Entwurf oder aus dem Speicher) */
@@ -48,11 +79,18 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
   private acc = 0;
   private ticks = 0;
   private over = false;
+  /** leere Kisten: Feldindex → Simulationszeit, ab der sie wieder da ist */
+  private boxes = new Map<number, number>();
+  private oils: Oil[] = [];
+  private rockets: Rocket[] = [];
+  private recordKey = '';
+  private record: { ms: number; name: string } | null = null;
 
   constructor(
     private readonly ctx: GameContext,
     private readonly settings: RallyeSettings,
     private readonly lookup?: (id: string) => RallyeMap | undefined,
+    private readonly records?: RecordBook,
   ) {}
 
   start(): void {
@@ -62,6 +100,9 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
     if (this.settings.order === 'random') maps = maps.sort(() => Math.random() - 0.5);
     this.playlist = maps;
     for (const p of this.ctx.getPlayers()) this.addRacer(p);
+    const humans = this.racers.size;
+    const cpus = Math.max(0, Math.min(this.settings.cpus, MAX_CARS - humans));
+    for (let i = 0; i < cpus; i++) this.addCpu(i);
     this.startRace();
   }
 
@@ -70,16 +111,41 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
     this.phaseTimer?.cancel();
   }
 
+  private freeSlot() {
+    const used = new Set([...this.racers.values()].map((r) => r.slot));
+    for (let i = 0; i < MAX_CARS; i++) if (!used.has(i)) return i;
+    return -1;
+  }
+
+  private blank(id: PlayerId, slot: number): Racer {
+    return { playerId: id, slot, points: 0, gained: 0, inRace: false, car: null, finishMs: null, lapStart: 0, bestLapMs: null, cpu: null, name: null, item: null, itemReadyAt: 0 };
+  }
+
   private addRacer(p: GamePlayer) {
     if (this.racers.has(p.id)) return;
-    const used = new Set([...this.racers.values()].map((r) => r.slot));
-    let slot = -1;
-    for (let i = 0; i < MAX_CARS; i++)
-      if (!used.has(i)) {
-        slot = i;
-        break;
+    let slot = this.freeSlot();
+    // volles Feld: ein Computerfahrer macht Platz (der nicht gerade fährt)
+    if (slot < 0) {
+      const cpu = [...this.racers.values()].reverse().find((r) => r.cpu && (!r.inRace || this.phase === 'results' || this.phase === 'intro'));
+      if (cpu) {
+        this.racers.delete(cpu.playerId);
+        slot = cpu.slot;
       }
-    this.racers.set(p.id, { playerId: p.id, slot, points: 0, gained: 0, inRace: false, car: null, finishMs: null, lapStart: 0, bestLapMs: null });
+    }
+    this.racers.set(p.id, this.blank(p.id, slot));
+  }
+
+  private addCpu(i: number) {
+    const slot = this.freeSlot();
+    if (slot < 0) return;
+    const r = this.blank(`cpu:${i}`, slot);
+    r.cpu = { power: CPU_POWER[this.settings.cpuLevel], useAt: 0 };
+    r.name = `🤖 ${CPU_NAMES[i % CPU_NAMES.length]}`;
+    this.racers.set(r.playerId, r);
+  }
+
+  private isActive(r: Racer) {
+    return r.slot >= 0 && (r.cpu !== null || !!this.ctx.getPlayer(r.playerId)?.isConnected);
   }
 
   // ---------------------------------------------------------------- Zustand
@@ -122,19 +188,37 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
           finished: r.finishMs !== null,
           finishMs: r.finishMs,
           bestLapMs: r.bestLapMs,
+          cpu: r.cpu !== null,
+          name: r.name,
+          item: r.item,
         })),
+      items: this.settings.items,
+      record: this.record,
     };
   }
 
   getPrivateState(playerId: PlayerId): RallyePrivate | null {
     const r = this.racers.get(playerId);
     if (!r) return null;
-    return { slot: r.slot, inRace: r.inRace, place: this.ranking().indexOf(r) + 1, lap: this.lapOf(r), laps: this.track.map.laps, finished: r.finishMs !== null, racers: this.ranking().length };
+    return {
+      slot: r.slot,
+      inRace: r.inRace,
+      place: this.ranking().indexOf(r) + 1,
+      lap: this.lapOf(r),
+      laps: this.track.map.laps,
+      finished: r.finishMs !== null,
+      racers: this.ranking().length,
+      item: r.item,
+      itemRollUntil: r.item && r.itemReadyAt > this.simMs ? this.ctx.now() + (r.itemReadyAt - this.simMs) : null,
+      items: this.settings.items,
+      spin: (r.car?.spinT ?? 0) > 0,
+      shield: (r.car?.shieldT ?? 0) > 0,
+    };
   }
 
   handleAction(playerId: PlayerId, type: string, payload: unknown): void {
     const r = this.racers.get(playerId);
-    if (!r?.car || !r.inRace || this.over) return;
+    if (!r?.car || !r.inRace || this.over || r.cpu) return;
     const d = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
     if (type === 'input') {
       r.car.left = d.l === true || d.l === 1;
@@ -142,7 +226,7 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
     } else if (type === 'respawn' && this.phase === 'race' && r.finishMs === null && r.car.sinkT === 0) {
       respawn(r.car, this.track);
       this.fx.push({ t: 'respawn', s: r.slot });
-    }
+    } else if (type === 'item') this.useItem(r);
   }
 
   onPlayerJoined(p: GamePlayer): void {
@@ -184,8 +268,14 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
     this.finishDeadline = null;
     this.simMs = 0;
     this.fx = [];
+    this.boxes.clear();
+    this.oils = [];
+    this.rockets = [];
+    this.recordKey = mapKey(map);
+    this.record = this.records?.get(this.recordKey) ?? null;
     const grid = this.track.an.grid;
-    const active = [...this.racers.values()].filter((r) => r.slot >= 0 && this.ctx.getPlayer(r.playerId)?.isConnected).sort((a, b) => a.slot - b.slot);
+    // Menschen vorne in der Startaufstellung, Computer dahinter
+    const active = [...this.racers.values()].filter((r) => this.isActive(r)).sort((a, b) => Number(!!a.cpu) - Number(!!b.cpu) || a.slot - b.slot);
     for (const r of this.racers.values()) {
       r.inRace = false;
       r.car = null;
@@ -198,6 +288,8 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
       r.finishMs = null;
       r.gained = 0;
       r.bestLapMs = null;
+      r.item = null;
+      if (r.cpu) r.car.power = r.cpu.power;
     });
     this.setPhase('intro', TIMING.introMs, () =>
       this.setPhase('countdown', TIMING.countdownMs, () => {
@@ -237,6 +329,10 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
     let changed = false;
     for (const r of list) {
       const c = r.car!;
+      if (r.cpu) {
+        if (racing && r.finishMs === null) botInput(c, this.track);
+        else c.left = c.right = false;
+      }
       stepCar(c, this.track, racing, (e) => {
         switch (e.t) {
           case 'wall':
@@ -251,11 +347,18 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
           case 'respawn':
             this.fx.push({ t: 'respawn', s: r.slot });
             break;
+          case 'jump':
+            this.fx.push({ t: 'jump', s: r.slot });
+            break;
+          case 'land':
+            this.fx.push({ t: 'land', s: r.slot, x: c.x, y: c.y });
+            break;
           case 'lap':
             if (!racing || r.finishMs !== null) break;
             if (e.lap >= 2) {
               const lapMs = this.simMs - r.lapStart;
               if (r.bestLapMs === null || lapMs < r.bestLapMs) r.bestLapMs = Math.round(lapMs);
+              this.checkRecord(r, lapMs);
             }
             r.lapStart = this.simMs;
             if (e.lap > this.track.map.laps) {
@@ -271,6 +374,7 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
       });
     }
     if (this.settings.collisions) for (const h of carCollisions(list.map((r) => r.car!))) this.fx.push({ t: 'car', x: h.x, y: h.y, f: h.f });
+    if (racing && this.settings.items) this.stepItems(list);
     if (changed) {
       this.ctx.publishState();
       this.checkOver();
@@ -305,10 +409,203 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
     this.over = true;
     this.loop?.cancel();
     const scores: Record<PlayerId, number> = {};
-    for (const r of this.racers.values()) scores[r.playerId] = r.points;
+    for (const r of this.racers.values()) if (!r.cpu) scores[r.playerId] = r.points;
     const best = [...this.racers.values()].sort((a, b) => b.points - a.points)[0];
-    const name = best ? this.ctx.getPlayer(best.playerId)?.name : null;
+    const name = best ? (best.name ?? this.ctx.getPlayer(best.playerId)?.name) : null;
     this.ctx.endGame({ scores, summary: name ? `${name} gewinnt die Mini-Rallye mit ${best!.points} Punkten!` : undefined });
+  }
+
+  // ---------------------------------------------------------------- Extras & Rekorde
+
+  private nameOf(r: Racer) {
+    return r.name ?? this.ctx.getPlayer(r.playerId)?.name ?? '?';
+  }
+
+  private checkRecord(r: Racer, lapMs: number) {
+    if (r.cpu || lapMs < 500) return;
+    const ms = Math.round(lapMs);
+    if (this.record && this.record.ms <= ms) return;
+    const had = this.record !== null;
+    this.record = { ms, name: this.nameOf(r) };
+    this.records?.submit(this.recordKey, ms, this.record.name);
+    if (had) this.fx.push({ t: 'record', s: r.slot, ms });
+  }
+
+  /** Extra auswürfeln: vorne eher Verteidigung, hinten eher Angriff */
+  private rollItem(r: Racer): ItemKind {
+    const rank = this.ranking();
+    const n = rank.length;
+    const f = n > 1 ? rank.indexOf(r) / (n - 1) : 0.5;
+    const w: Record<ItemKind, number> = { nitro: 1 + 2 * f, oil: 3 - 2.2 * f, rocket: n > 1 ? 0.3 + 2.7 * f : 0, shield: 2 - f, shock: n > 1 ? 0.3 + 1.6 * f : 0 };
+    let sum = 0;
+    for (const k of ITEM_KINDS) sum += w[k];
+    let x = Math.random() * sum;
+    for (const k of ITEM_KINDS) {
+      x -= w[k];
+      if (x <= 0) return k;
+    }
+    return 'nitro';
+  }
+
+  private hit(r: Racer, by: Racer | null) {
+    const c = r.car!;
+    if (c.airT > 0 || c.sinkT > 0 || r.finishMs !== null) return;
+    if (c.shieldT > 0) {
+      c.shieldT = 0;
+      this.fx.push({ t: 'block', s: r.slot });
+      return;
+    }
+    if (c.spinT > 0) return;
+    c.spinT = 1.15;
+    c.spinDir = Math.random() < 0.5 ? -1 : 1;
+    c.vx *= 0.45;
+    c.vy *= 0.45;
+    c.boostT = 0;
+    this.fx.push({ t: 'hit', s: r.slot, by: by?.slot ?? null });
+  }
+
+  /** Extra einsetzen (Handy-Knopf oder Computerfahrer) */
+  private useItem(r: Racer) {
+    const c = r.car;
+    if (!c || !r.item || this.phase !== 'race' || r.finishMs !== null || c.sinkT > 0 || this.simMs < r.itemReadyAt) return;
+    const it = r.item;
+    r.item = null;
+    const fx = Math.cos(c.a);
+    const fy = Math.sin(c.a);
+    switch (it) {
+      case 'nitro':
+        c.boostT = 2.2;
+        c.spinT = 0;
+        break;
+      case 'oil':
+        this.oils.push({ x: c.x - fx * 0.55, y: c.y - fy * 0.55, owner: r.slot, armAt: this.simMs + 700, until: this.simMs + 25_000 });
+        if (this.oils.length > 24) this.oils.shift();
+        break;
+      case 'rocket': {
+        const rank = this.ranking();
+        const ahead = rank[rank.indexOf(r) - 1];
+        this.rockets.push({ x: c.x + fx * 0.4, y: c.y + fy * 0.4, a: c.a, owner: r.slot, target: ahead?.playerId ?? null, bornAt: this.simMs });
+        break;
+      }
+      case 'shield':
+        c.shieldT = 10;
+        break;
+      case 'shock':
+        this.fx.push({ t: 'shock', s: r.slot, x: c.x, y: c.y });
+        for (const o of this.racers.values()) {
+          const oc = o.car;
+          if (o === r || !o.inRace || !oc) continue;
+          const dx = oc.x - c.x;
+          const dy = oc.y - c.y;
+          const d = Math.hypot(dx, dy);
+          if (d > SHOCK_R || d < 1e-3) continue;
+          const shielded = oc.shieldT > 0;
+          this.hit(o, r);
+          if (!shielded && oc.airT === 0 && oc.sinkT === 0) {
+            const push = 3.2 * (1 - d / SHOCK_R) + 1;
+            oc.vx += (dx / d) * push;
+            oc.vy += (dy / d) * push;
+          }
+        }
+        break;
+    }
+    this.fx.push({ t: 'use', s: r.slot, it });
+    this.ctx.publishState();
+  }
+
+  private stepItems(list: Racer[]) {
+    const m = this.track.map;
+    let changed = false;
+    // Kisten wieder auffüllen
+    for (const [i, at] of this.boxes) if (this.simMs >= at) this.boxes.delete(i);
+    for (const r of list) {
+      const c = r.car!;
+      if (c.sinkT > 0 || c.airT > 0 || r.finishMs !== null) continue;
+      const cx = Math.floor(c.x);
+      const cy = Math.floor(c.y);
+      // Kiste einsammeln
+      if (inside(m, cx, cy)) {
+        const i = idx(m, cx, cy);
+        if (m.tiles[i] === 'i' && !this.boxes.has(i) && Math.hypot(c.x - cx - 0.5, c.y - cy - 0.5) < 0.62) {
+          this.boxes.set(i, this.simMs + 2800);
+          this.fx.push({ t: 'pickup', s: r.slot, x: cx + 0.5, y: cy + 0.5 });
+          if (!r.item) {
+            r.item = this.rollItem(r);
+            r.itemReadyAt = this.simMs + ITEM_ROLL_MS;
+            if (r.cpu) r.cpu.useAt = r.itemReadyAt + 400 + Math.random() * 2600;
+            changed = true;
+          }
+        }
+      }
+      // Ölflecken
+      for (let k = this.oils.length - 1; k >= 0; k--) {
+        const o = this.oils[k]!;
+        if (o.owner === r.slot && this.simMs < o.armAt) continue;
+        if (Math.hypot(o.x - c.x, o.y - c.y) < 0.42) {
+          this.oils.splice(k, 1);
+          this.hit(r, [...this.racers.values()].find((x) => x.slot === o.owner) ?? null);
+          changed = true;
+        }
+      }
+      // Computerfahrer setzen ihr Extra ein
+      if (r.cpu && r.item && this.simMs >= r.cpu.useAt) {
+        if (this.cpuWantsItem(r, list)) {
+          this.useItem(r);
+          changed = true;
+        } else r.cpu.useAt = this.simMs + 500;
+      }
+    }
+    this.oils = this.oils.filter((o) => o.until > this.simMs);
+    // Raketen
+    const dt = DT;
+    for (let k = this.rockets.length - 1; k >= 0; k--) {
+      const rk = this.rockets[k]!;
+      const target = rk.target ? this.racers.get(rk.target) : undefined;
+      const tc = target?.inRace && target.finishMs === null ? target.car : null;
+      if (tc && tc.sinkT === 0) {
+        let da = Math.atan2(tc.y - rk.y, tc.x - rk.x) - rk.a;
+        while (da > Math.PI) da -= 2 * Math.PI;
+        while (da < -Math.PI) da += 2 * Math.PI;
+        const turn = this.simMs - rk.bornAt < 250 ? 2 : 7;
+        rk.a += Math.max(-turn * dt, Math.min(turn * dt, da));
+      }
+      rk.x += Math.cos(rk.a) * ROCKET_SPEED * dt;
+      rk.y += Math.sin(rk.a) * ROCKET_SPEED * dt;
+      let boom = this.simMs - rk.bornAt > 4500 || !inside(m, Math.floor(rk.x), Math.floor(rk.y)) || solidCell(m, Math.floor(rk.x), Math.floor(rk.y));
+      if (!boom)
+        for (const r of list) {
+          const c = r.car!;
+          if (c.airT > 0 || c.sinkT > 0 || r.finishMs !== null) continue;
+          if (r.slot === rk.owner && this.simMs - rk.bornAt < 600) continue;
+          if (Math.hypot(c.x - rk.x, c.y - rk.y) < 0.42) {
+            this.hit(r, [...this.racers.values()].find((x) => x.slot === rk.owner) ?? null);
+            boom = true;
+            break;
+          }
+        }
+      if (boom) {
+        this.fx.push({ t: 'boom', x: rk.x, y: rk.y });
+        this.rockets.splice(k, 1);
+        changed = true;
+      }
+    }
+    if (changed) this.ctx.publishState();
+  }
+
+  private cpuWantsItem(r: Racer, list: Racer[]) {
+    const c = r.car!;
+    const rank = this.ranking();
+    const near = (d: number) => list.some((o) => o !== r && o.car && Math.hypot(o.car.x - c.x, o.car.y - c.y) < d);
+    switch (r.item) {
+      case 'rocket':
+        return rank.indexOf(r) > 0 || Math.random() < 0.1;
+      case 'shock':
+        return near(2.6) || Math.random() < 0.05;
+      case 'oil':
+        return near(4) || Math.random() < 0.08;
+      default:
+        return true;
+    }
   }
 
   private emitFrame() {
@@ -325,9 +622,19 @@ export class RallyeEngine implements GameEngine<RallyePublic, RallyePrivate> {
       if (k.offroad) f |= FLAG.offroad;
       if (k.skid) f |= FLAG.skid;
       if (k.surface === 's') f |= FLAG.sand;
-      c.push([r.slot, Math.round(k.x * 100), Math.round(k.y * 100), Math.round(k.a * 1000), Math.round(Math.hypot(k.vx, k.vy) * 10), f]);
+      if (k.spinT > 0) f |= FLAG.spin;
+      if (k.shieldT > 0) f |= FLAG.shield;
+      if (k.airT > 0) f |= FLAG.air;
+      c.push([r.slot, Math.round(k.x * 100), Math.round(k.y * 100), Math.round(k.a * 1000), Math.round(Math.hypot(k.vx, k.vy) * 10), f, Math.round(airHeight(k) * 100)]);
     }
-    this.ctx.emit(RALLYE_FRAME, { t: this.ctx.now(), c, fx: this.fx }, { to: 'host' });
+    const w = this.settings.items
+      ? {
+          b: [...this.boxes.keys()],
+          o: this.oils.flatMap((o) => [Math.round(o.x * 100), Math.round(o.y * 100)]),
+          k: this.rockets.flatMap((k) => [Math.round(k.x * 100), Math.round(k.y * 100), Math.round(k.a * 1000)]),
+        }
+      : undefined;
+    this.ctx.emit(RALLYE_FRAME, { t: this.ctx.now(), c, fx: this.fx, w }, { to: 'host' });
     this.fx = [];
   }
 }

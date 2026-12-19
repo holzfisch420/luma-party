@@ -5,9 +5,9 @@ import { useCountdown, useGameEvent } from '../../../../app/session/hooks';
 import { useSession } from '../../../../app/session/session-store';
 import { FxCanvas, type FxApi } from '../../../../components/fx/FxCanvas';
 import type { HostViewProps } from '../../../game-types';
-import { CAR_COLORS } from '../../game-config';
+import { CAR_COLORS, ITEM_INFO } from '../../game-config';
 import { getTheme } from '../../map';
-import { RALLYE_FRAME, type RallyeFrame, type RallyePublic } from '../../types';
+import { RALLYE_FRAME, type RallyeFrame, type RallyePublic, type RallyeRacer } from '../../types';
 import { RallyeScene } from './scene';
 
 export function fmtTime(ms: number | null | undefined) {
@@ -27,8 +27,10 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
   const shakeRef = useRef<HTMLDivElement>(null);
   const offset = useSession((s) => s.clockOffset);
   const theme = getTheme(pub.map.theme);
-  const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? '?';
+  const nameOf = (id: string) => pub.racers.find((r) => r.playerId === id)?.name ?? room.players.find((p) => p.id === id)?.name ?? '?';
+  const bySlot = (s: number): RallyeRacer | undefined => pub.racers.find((x) => x.slot === s);
   const [toast, setToast] = useState<{ id: number; text: string; color: string } | null>(null);
+  const [banner, setBanner] = useState<{ id: number; title: string; sub: string; color: string } | null>(null);
 
   useEffect(() => {
     const scene = new RallyeScene(canvasRef.current!);
@@ -57,6 +59,29 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
         const r = pub.racers.find((x) => x.slot === f.s);
         if (r && r.lap + 1 === pub.laps) setToast({ id: Date.now(), text: `${nameOf(r.playerId)}: letzte Runde!`, color: CAR_COLORS[f.s % 8]! });
       }
+      if (f.t === 'hit' && f.by !== null && f.by !== f.s) {
+        const a = bySlot(f.by);
+        const b = bySlot(f.s);
+        if (a && b) setToast({ id: Date.now(), text: `💥 ${nameOf(a.playerId)} erwischt ${nameOf(b.playerId)}!`, color: CAR_COLORS[f.by % 8]! });
+      }
+      if (f.t === 'block') {
+        const b = bySlot(f.s);
+        if (b) setToast({ id: Date.now(), text: `🛡️ ${nameOf(b.playerId)} blockt ab!`, color: '#00bbf9' });
+      }
+      if (f.t === 'shock') {
+        const c = s.latest.get(f.s);
+        if (c) {
+          const p = s.toScreen(c.x, c.y);
+          fx.current?.ring(p.x, p.y, '#ffd23f', 0.3);
+        }
+        fx.current?.flash('#ffd23f', 0.18);
+      }
+      if (f.t === 'boom') fx.current?.flash('#ff7b00', 0.12);
+      if (f.t === 'record') {
+        const r = bySlot(f.s);
+        if (r) setBanner({ id: Date.now(), title: 'NEUER REKORD!', sub: `${nameOf(r.playerId)} · ${fmtTime(f.ms)}`, color: CAR_COLORS[f.s % 8]! });
+        fx.current?.fireworks(4);
+      }
     };
   });
 
@@ -67,6 +92,11 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
     const id = setTimeout(() => setToast(null), 2200);
     return () => clearTimeout(id);
   }, [toast]);
+  useEffect(() => {
+    if (!banner) return;
+    const id = setTimeout(() => setBanner(null), 2600);
+    return () => clearTimeout(id);
+  }, [banner]);
 
   // Countdown-Ampel
   const remaining = useCountdown(pub.phase === 'countdown' ? pub.phaseEndsAt : null, 100);
@@ -122,6 +152,11 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
           </span>
           <span className="text-[2.6vh] tabular-nums text-white/80">{fmtTime(raceMs)}</span>
           {grace !== null && <span className="rounded-lg bg-[#ff4d6d] px-2 text-[2.6vh]">Ziel schliesst in {grace}</span>}
+          {pub.record && grace === null && (
+            <span className="text-[1.9vh] text-[#ffd166]">
+              ⏱ Rekord {fmtTime(pub.record.ms)} <span className="text-white/70">{pub.record.name}</span>
+            </span>
+          )}
         </div>
       )}
 
@@ -134,6 +169,11 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
               <span className="h-[2.2vh] w-[0.8vh] rounded-full" style={{ background: CAR_COLORS[r.slot % 8] }} />
               <span className="max-w-[10vw] truncate">{nameOf(r.playerId)}</span>
               <span className="ml-1 text-[1.5vh] text-white/60">{r.finished ? fmtTime(r.finishMs) : `R${r.lap}`}</span>
+              {pub.items && (
+                <span className="grid size-[2.6vh] place-items-center rounded-md text-[1.7vh]" style={{ background: r.item ? ITEM_INFO[r.item].color : 'rgba(255,255,255,0.08)' }}>
+                  {r.item ? ITEM_INFO[r.item].emoji : ''}
+                </span>
+              )}
             </motion.div>
           ))}
         </div>
@@ -153,6 +193,11 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
               <div className="mt-3 text-[2.6vh] font-bold text-white/80">
                 {pub.laps} Runden · {theme.name}
                 {theme.ground === 'void' ? ' · Nicht runterfallen!' : theme.ground === 'lava' ? ' · Lava ist heiss!' : theme.ground === 'ice' ? ' · Rutschig!' : ''}
+              </div>
+              <div className="mt-2 flex flex-wrap justify-center gap-2 text-[1.9vh] font-black">
+                {pub.map.tiles.includes('j') && <span className="rounded-full bg-[#ffd23f] px-3 py-0.5 text-black">🛫 Sprungschanzen</span>}
+                {pub.items && pub.map.tiles.includes('i') && <span className="rounded-full bg-[#c77dff] px-3 py-0.5">❓ Extra-Kisten</span>}
+                <span className="rounded-full bg-white/12 px-3 py-0.5">⏱ Rekord: {pub.record ? `${fmtTime(pub.record.ms)} von ${pub.record.name}` : 'noch keiner – hol ihn dir!'}</span>
               </div>
               <div className="mt-4 flex justify-center gap-2">
                 {pub.racers
@@ -191,6 +236,18 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
         {toast && (
           <motion.div key={toast.id} initial={{ y: 60, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 60, opacity: 0 }} className="absolute bottom-[3vh] left-1/2 z-30 -translate-x-1/2 rounded-2xl px-6 py-2 text-[3vh] font-black shadow-xl" style={{ background: toast.color }}>
             {toast.text}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* grosses Banner (Rekord) */}
+      <AnimatePresence>
+        {banner && (
+          <motion.div key={banner.id} initial={{ scale: 0.3, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: -3 }} exit={{ scale: 1.6, opacity: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }} className="pointer-events-none absolute inset-x-0 top-[26vh] z-30 text-center">
+            <div className="font-bangers text-[13vh] leading-none tracking-wide text-[#ffd166] [text-shadow:0_0.8vh_0_rgba(0,0,0,0.55)]">{banner.title}</div>
+            <div className="mx-auto mt-2 inline-block rounded-2xl px-5 py-1 text-[3.4vh] font-black shadow-xl" style={{ background: banner.color }}>
+              {banner.sub}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

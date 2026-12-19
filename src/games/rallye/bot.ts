@@ -11,7 +11,7 @@ export function botInput(c: SimCar, t: Track) {
   const m = t.map;
   const L = t.an.lapLen;
   const isT = (x: number, y: number, set: string) => inside(m, x, y) && set.includes(m.tiles[idx(m, x, y)]!) && m.objs[idx(m, x, y)] === '.';
-  const isMain = (x: number, y: number) => isT(x, y, 'rbSs');
+  const isMain = (x: number, y: number) => isT(x, y, 'rbSsji');
   // Ziel: das Feld, dessen Fortschritt ein Stück voraus liegt und das am nächsten ist
   const speed0 = Math.hypot(c.vx, c.vy);
   const cx = Math.floor(c.x);

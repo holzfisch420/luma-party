@@ -547,7 +547,7 @@ export function drawMap(ctx: Ctx, m: RallyeMap, opts: { grid?: boolean } = {}) {
   const t = (c: string) => (x: number, y: number) => tileAt(m, x, y) === c;
   const roadLike = (x: number, y: number) => {
     const c = tileAt(m, x, y);
-    return c === 'r' || c === 'S' || c === 'b';
+    return c === 'r' || c === 'S' || c === 'b' || c === 'j' || c === 'i';
   };
   const any = (pred: (x: number, y: number) => boolean) => {
     for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (pred(x, y)) return true;
@@ -629,11 +629,21 @@ export function drawMap(ctx: Ctx, m: RallyeMap, opts: { grid?: boolean } = {}) {
       ctx.roundRect(x + 0.08, y + 0.08, 0.84, 0.84, 0.18);
       ctx.fill();
     }
-  // Start/Ziel
+  // Start/Ziel, Schanzen, Kistenplätze
   for (let y = 0; y < m.h; y++)
     for (let x = 0; x < m.w; x++) {
-      if (tileAt(m, x, y) !== 'S') continue;
-      drawStartCell(ctx, x, y, rotAt(m, x, y));
+      const c = tileAt(m, x, y);
+      if (c === 'S') drawStartCell(ctx, x, y, rotAt(m, x, y));
+      else if (c === 'j') drawRamp(ctx, x, y, rotAt(m, x, y));
+      else if (c === 'i') {
+        ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = 0.04;
+        ctx.setLineDash([0.08, 0.07]);
+        ctx.beginPath();
+        ctx.roundRect(x + 0.14, y + 0.14, 0.72, 0.72, 0.16);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
   drawStands(ctx, m);
   drawBlocks(ctx, m);
@@ -673,8 +683,152 @@ export function drawStartCell(ctx: Ctx, x: number, y: number, r: number) {
     }
 }
 
-/** animierte Ebene: Wellen, Booster-Pfeile, Lava-Glühen, Zuschauer */
-export function drawAnimated(ctx: Ctx, m: RallyeMap, t: number, cheer = 0) {
+/** Sprungschanze: Keil mit Warnstreifen, hell zur Kante hin, Pfeil in Sprungrichtung */
+export function drawRamp(ctx: Ctx, x: number, y: number, r: number) {
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.5);
+  ctx.rotate((r - 1) * (Math.PI / 2));
+  // jetzt zeigt die Sprungrichtung nach rechts (+x)
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.roundRect(-0.44, -0.44, 0.92, 0.92, 0.1);
+  ctx.fill();
+  const g = ctx.createLinearGradient(-0.45, 0, 0.45, 0);
+  g.addColorStop(0, '#b8860b');
+  g.addColorStop(1, '#ffe066');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(-0.45, -0.45, 0.9, 0.9, 0.1);
+  ctx.fill();
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(-0.45, -0.45, 0.9, 0.9, 0.1);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(20,20,20,0.75)';
+  for (let k = -3; k <= 3; k++) {
+    ctx.beginPath();
+    ctx.moveTo(-0.45 + k * 0.3, -0.45);
+    ctx.lineTo(-0.3 + k * 0.3, -0.45);
+    ctx.lineTo(-0.3 + k * 0.3 + 0.9, 0.45);
+    ctx.lineTo(-0.45 + k * 0.3 + 0.9, 0.45);
+    ctx.fill();
+  }
+  ctx.restore();
+  // Kante
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0.36, -0.45, 0.09, 0.9);
+  // Pfeil
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.lineWidth = 0.03;
+  ctx.beginPath();
+  ctx.moveTo(0.22, 0);
+  ctx.lineTo(-0.08, -0.22);
+  ctx.lineTo(-0.08, -0.09);
+  ctx.lineTo(-0.3, -0.09);
+  ctx.lineTo(-0.3, 0.09);
+  ctx.lineTo(-0.08, 0.09);
+  ctx.lineTo(-0.08, 0.22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** schwebende Extra-Kiste mit Fragezeichen */
+export function drawItemBox(ctx: Ctx, x: number, y: number, t: number, seed = 0) {
+  const bob = Math.sin(t * 3 + seed) * 0.05;
+  const rot = Math.sin(t * 1.7 + seed) * 0.25;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(x + 0.05, y + 0.2, 0.26, 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x, y - 0.06 + bob);
+  ctx.rotate(rot);
+  const hue = (t * 90 + seed * 40) % 360;
+  const g = ctx.createLinearGradient(-0.3, -0.3, 0.3, 0.3);
+  g.addColorStop(0, `hsl(${hue} 95% 68%)`);
+  g.addColorStop(1, `hsl(${(hue + 80) % 360} 90% 52%)`);
+  ctx.fillStyle = g;
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth = 0.05;
+  ctx.beginPath();
+  ctx.roundRect(-0.27, -0.27, 0.54, 0.54, 0.12);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath();
+  ctx.roundRect(-0.21, -0.22, 0.42, 0.13, 0.06);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 0.4px Nunito, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('?', 0, 0.03);
+  ctx.restore();
+}
+
+/** Ölfleck mit Regenbogen-Schimmer */
+export function drawOil(ctx: Ctx, x: number, y: number, t: number, seed = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#16141f';
+  ctx.beginPath();
+  for (let i = 0; i <= 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const r = 0.3 + 0.07 * Math.sin(a * 3 + seed);
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r * 0.85);
+  }
+  ctx.fill();
+  ctx.globalAlpha = 0.55;
+  const g = ctx.createLinearGradient(-0.25, -0.2, 0.25, 0.2);
+  const h = (t * 60 + seed * 30) % 360;
+  g.addColorStop(0, `hsla(${h},90%,60%,0)`);
+  g.addColorStop(0.5, `hsla(${(h + 120) % 360},90%,65%,0.8)`);
+  g.addColorStop(1, `hsla(${(h + 240) % 360},90%,60%,0)`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(-0.04, -0.05, 0.18, 0.1, 0.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Zielrakete */
+export function drawRocket(ctx: Ctx, x: number, y: number, a: number, t: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  const fl = 0.16 + Math.sin(t * 70) * 0.05;
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  ctx.moveTo(-0.16, -0.06);
+  ctx.lineTo(-0.16 - fl, 0);
+  ctx.lineTo(-0.16, 0.06);
+  ctx.fill();
+  ctx.fillStyle = '#f1f1f1';
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.lineWidth = 0.02;
+  ctx.beginPath();
+  ctx.moveTo(0.22, 0);
+  ctx.quadraticCurveTo(0.14, -0.08, -0.16, -0.07);
+  ctx.lineTo(-0.16, 0.07);
+  ctx.quadraticCurveTo(0.14, 0.08, 0.22, 0);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ef233c';
+  ctx.beginPath();
+  ctx.moveTo(0.22, 0);
+  ctx.quadraticCurveTo(0.18, -0.06, 0.1, -0.07);
+  ctx.lineTo(0.1, 0.07);
+  ctx.quadraticCurveTo(0.18, 0.06, 0.22, 0);
+  ctx.fill();
+  ctx.fillRect(-0.17, -0.12, 0.08, 0.24);
+  ctx.restore();
+}
+
+/** animierte Ebene: Wellen, Booster-Pfeile, Lava-Glühen, Kisten, Zuschauer */
+export function drawAnimated(ctx: Ctx, m: RallyeMap, t: number, cheer = 0, emptyBoxes?: Set<number>) {
   const th = getTheme(m.theme);
   for (let y = 0; y < m.h; y++)
     for (let x = 0; x < m.w; x++) {
@@ -715,6 +869,8 @@ export function drawAnimated(ctx: Ctx, m: RallyeMap, t: number, cheer = 0) {
           ctx.stroke();
         }
         ctx.restore();
+      } else if (c === 'i') {
+        if (!emptyBoxes?.has(y * m.w + x)) drawItemBox(ctx, x + 0.5, y + 0.5, t, x * 3 + y);
       } else if (c === '.' && th.ground === 'lava' && hash2(x, y, 5) > 0.8) {
         ctx.fillStyle = `rgba(255,200,40,${0.12 + 0.12 * Math.sin(t * 2 + hash2(x, y) * 9)})`;
         ctx.beginPath();
@@ -727,18 +883,31 @@ export function drawAnimated(ctx: Ctx, m: RallyeMap, t: number, cheer = 0) {
 
 // ---------------------------------------------------------------- Autos
 
-export function drawCar(ctx: Ctx, x: number, y: number, a: number, color: string, o: { boost?: boolean; scale?: number; alpha?: number; t?: number } = {}) {
-  const s = o.scale ?? 1;
+export function drawCar(ctx: Ctx, x: number, y: number, a: number, color: string, o: { boost?: boolean; scale?: number; alpha?: number; t?: number; z?: number; shield?: boolean } = {}) {
+  const z = o.z ?? 0;
+  const s = (o.scale ?? 1) * (1 + z * 0.55);
+  // Schatten am Boden (beim Sprung weiter weg und kleiner)
+  if (z > 0) {
+    ctx.save();
+    ctx.globalAlpha = (o.alpha ?? 1) * (0.35 - z * 0.15);
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(x + 0.06 + z * 0.35, y + 0.1 + z * 0.55, 0.26 * (1 - z * 0.25), 0.16 * (1 - z * 0.25), a, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.save();
-  ctx.translate(x, y);
+  ctx.translate(x, y - z * 0.25);
   ctx.rotate(a);
   ctx.scale(s, s);
   ctx.globalAlpha = o.alpha ?? 1;
   // Schatten
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath();
-  ctx.roundRect(-0.22, -0.11, 0.48, 0.3, 0.1);
-  ctx.fill();
+  if (z === 0) {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.roundRect(-0.22, -0.11, 0.48, 0.3, 0.1);
+    ctx.fill();
+  }
   if (o.boost) {
     const fl = 0.18 + Math.sin((o.t ?? 0) * 60) * 0.05;
     const g = ctx.createLinearGradient(-0.24 - fl, 0, -0.24, 0);
@@ -786,6 +955,20 @@ export function drawCar(ctx: Ctx, x: number, y: number, a: number, color: string
   ctx.fillStyle = '#ff3b3b';
   ctx.fillRect(-0.245, -0.11, 0.025, 0.04);
   ctx.fillRect(-0.245, 0.07, 0.025, 0.04);
+  if (o.shield) {
+    const p = 0.5 + 0.5 * Math.sin((o.t ?? 0) * 6);
+    ctx.globalAlpha = (o.alpha ?? 1) * (0.25 + p * 0.15);
+    ctx.fillStyle = '#7ad7ff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = (o.alpha ?? 1) * 0.9;
+    ctx.strokeStyle = '#e0f7ff';
+    ctx.lineWidth = 0.035;
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.38, -0.6 + (o.t ?? 0) * 3, 1.4 + (o.t ?? 0) * 3);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 

@@ -24,6 +24,27 @@ export function RallyeSettingsPanel({ settings, onChange, disabled }: SettingsPa
       <SettingRow label="Autos stossen sich" hint="Aus: Autos fahren durcheinander hindurch">
         <Toggle checked={settings.collisions} onChange={(collisions) => set({ collisions })} disabled={disabled} label="Autos stossen sich" />
       </SettingRow>
+      <SettingRow label="Extras" hint="Kisten auf der Strecke: Nitro, Ölfleck, Zielrakete, Schild, Schockwelle">
+        <Toggle checked={settings.items} onChange={(items) => set({ items })} disabled={disabled} label="Extras" />
+      </SettingRow>
+      <SettingRow label="Computerfahrer" hint="Füllen das Feld auf (bis 8 Autos) – zählen nicht für die Punkte">
+        <Stepper value={settings.cpus} min={0} max={7} onChange={(cpus) => set({ cpus })} disabled={disabled} />
+      </SettingRow>
+      {settings.cpus > 0 && (
+        <SettingRow label="Stärke" hint="Wie schnell die Computerfahrer sind">
+          <Segmented
+            layoutId="rallye-cpu"
+            value={settings.cpuLevel}
+            options={[
+              { value: 'easy', label: 'Gemütlich' },
+              { value: 'normal', label: 'Flott' },
+              { value: 'hard', label: 'Profi' },
+            ]}
+            onChange={(cpuLevel) => set({ cpuLevel })}
+            disabled={disabled}
+          />
+        </SettingRow>
+      )}
     </div>
   );
 }

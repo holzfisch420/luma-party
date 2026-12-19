@@ -24,6 +24,7 @@ import { StatementStore } from './storage/statement-store';
 import { createStatementRouter } from './routes/statements';
 import { createRallyeMapRouter } from './routes/rallye-maps';
 import { RallyeMapStore } from './storage/rallye-map-store';
+import { RallyeRecordStore } from './storage/rallye-record-store';
 import { createPosterRouter, PosterService } from './kino/posters';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -94,6 +95,8 @@ export async function startServer(portOrOptions: number | ServerOptions = PORT) 
   await statements.load();
   const rallyeMaps = new RallyeMapStore(store);
   await rallyeMaps.load();
+  const rallyeRecords = new RallyeRecordStore(store);
+  await rallyeRecords.load();
 
   const app = express();
   app.disable('x-powered-by');
@@ -112,7 +115,7 @@ export async function startServer(portOrOptions: number | ServerOptions = PORT) 
     pingInterval: 10_000,
     pingTimeout: 8_000,
   });
-  const rooms = new RoomManager(io, { wordLists, accounts, tokens, scripts, statements, rallyeMaps });
+  const rooms = new RoomManager(io, { wordLists, accounts, tokens, scripts, statements, rallyeMaps, rallyeRecords });
   registerSocketHandlers(io, rooms, { publicMode });
 
   app.get('/api/health', (_req, res) => {

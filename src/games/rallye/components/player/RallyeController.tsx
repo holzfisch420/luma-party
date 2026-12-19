@@ -3,9 +3,53 @@ import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { haptics } from '../../../../app/haptics';
 import { useSecondsLeft } from '../../../../app/session/hooks';
+import { useSession } from '../../../../app/session/session-store';
 import type { PlayerViewProps } from '../../../game-types';
-import { CAR_COLORS, CAR_NAMES } from '../../game-config';
-import type { RallyePrivate, RallyePublic } from '../../types';
+import { CAR_COLORS, CAR_NAMES, ITEM_INFO } from '../../game-config';
+import type { ItemKind, RallyePrivate, RallyePublic } from '../../types';
+
+const ROLL: ItemKind[] = ['nitro', 'oil', 'rocket', 'shield', 'shock'];
+
+/** Extra-Knopf mit Auswürfel-Animation */
+function ItemButton({ item, rollUntil, onUse }: { item: ItemKind | null; rollUntil: number | null; onUse: () => void }) {
+  const offset = useSession((s) => s.clockOffset);
+  const [, tick] = useState(0);
+  const rolling = rollUntil !== null && rollUntil > Date.now() + offset;
+  useEffect(() => {
+    if (!rolling) return;
+    const id = setInterval(() => tick((n) => n + 1), 70);
+    return () => clearInterval(id);
+  }, [rolling]);
+  const shown = rolling ? ROLL[Math.floor(Date.now() / 70) % ROLL.length]! : item;
+  const info = shown ? ITEM_INFO[shown] : null;
+  const ready = !!item && !rolling;
+  return (
+    <button
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (ready) onUse();
+      }}
+      className="pointer-events-auto relative grid size-28 place-items-center rounded-full border-4 shadow-2xl transition-transform active:scale-90"
+      style={{
+        background: info ? `radial-gradient(circle at 35% 30%, #ffffff55, ${info.color})` : 'rgba(20,22,32,0.92)',
+        borderColor: ready ? '#ffffff' : 'rgba(255,255,255,0.18)',
+        boxShadow: ready ? `0 0 40px ${info!.color}, 0 0 0 6px rgba(0,0,0,0.35)` : '0 0 0 6px rgba(0,0,0,0.35)',
+      }}
+      aria-label={info ? `Extra einsetzen: ${info.name}` : 'Kein Extra'}
+    >
+      {info ? (
+        <motion.span key={rolling ? 'roll' : shown} initial={{ scale: rolling ? 1 : 1.8 }} animate={{ scale: 1 }} className="text-5xl drop-shadow">
+          {info.emoji}
+        </motion.span>
+      ) : (
+        <span className="text-4xl font-black text-white/25">?</span>
+      )}
+      {ready && <span className="absolute -bottom-7 whitespace-nowrap rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-black">{info!.name} · tippen</span>}
+      {ready && <motion.span className="absolute inset-0 rounded-full border-4 border-white" animate={{ scale: [1, 1.35], opacity: [0.8, 0] }} transition={{ repeat: Infinity, duration: 0.9 }} />}
+    </button>
+  );
+}
 
 /**
  * Handy-Steuerung: linke Hälfte = links, rechte Hälfte = rechts, beide zusammen = bremsen / rückwärts.
@@ -47,6 +91,10 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
   // Tastatur (zum Testen am Computer)
   useEffect(() => {
     const set = (e: KeyboardEvent, on: boolean) => {
+      if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') && on) {
+        sendAction('item');
+        return;
+      }
       if (e.key === 'ArrowLeft' || e.key === 'a') keys.current.l = on;
       else if (e.key === 'ArrowRight' || e.key === 'd') keys.current.r = on;
       else if (e.key === 'ArrowDown' || e.key === 's') keys.current.l = keys.current.r = on;
@@ -61,7 +109,7 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [push]);
+  }, [push, sendAction]);
 
   // Haptik bei Rundenwechsel und Ziel
   const lastLap = useRef(priv?.lap ?? 1);
@@ -73,6 +121,22 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
   useEffect(() => {
     if (priv?.finished) haptics.play('success');
   }, [priv?.finished]);
+  // Haptik bei Extras
+  const lastItem = useRef<ItemKind | null>(null);
+  useEffect(() => {
+    if (priv?.item && !lastItem.current) haptics.play('double');
+    lastItem.current = priv?.item ?? null;
+  }, [priv?.item]);
+  useEffect(() => {
+    if (priv?.spin) haptics.play('error');
+  }, [priv?.spin]);
+  const useItem = useCallback(() => {
+    sendAction('item');
+    haptics.play('heavy');
+  }, [sendAction]);
+  // nach oben wischen = Extra einsetzen
+  const swipe = useRef(new Map<number, { y: number; at: number; done: boolean }>());
+
   useEffect(() => {
     if (pub.phase === 'race') haptics.play('heavy');
     if (pub.phase === 'countdown' && secs > 0) haptics.play('light');
@@ -90,11 +154,17 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
       /* egal */
     }
     pointers.current.set(e.pointerId, side(e));
+    swipe.current.set(e.pointerId, { y: e.clientY, at: performance.now(), done: false });
     haptics.play('light');
     push();
   };
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!pointers.current.has(e.pointerId)) return;
+    const sw = swipe.current.get(e.pointerId);
+    if (sw && !sw.done && sw.y - e.clientY > 70 && performance.now() - sw.at < 500) {
+      sw.done = true;
+      if (priv?.item) useItem();
+    }
     const s = side(e);
     if (pointers.current.get(e.pointerId) !== s) {
       pointers.current.set(e.pointerId, s);
@@ -103,6 +173,7 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
   };
   const onUp = (e: React.PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(e.pointerId);
+    swipe.current.delete(e.pointerId);
     push();
   };
 
@@ -180,7 +251,17 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
             </div>
           );
         })}
-        <div className="pointer-events-none absolute inset-x-0 bottom-6 text-center text-sm font-black text-white/45">{braking ? 'BREMSE' : 'Beide zusammen = bremsen / rückwärts'}</div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-6 text-center text-sm font-black text-white/45">{braking ? 'BREMSE' : priv.items ? 'Beide = bremsen · nach oben wischen = Extra' : 'Beide zusammen = bremsen / rückwärts'}</div>
+        {priv.items && (
+          <div className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center">
+            <ItemButton item={priv.item} rollUntil={priv.itemRollUntil} onUse={useItem} />
+          </div>
+        )}
+        {priv.spin && (
+          <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1, rotate: [0, 360] }} transition={{ rotate: { repeat: Infinity, duration: 0.6, ease: 'linear' } }} className="pointer-events-none absolute left-1/2 top-1/2 -ml-10 -mt-10 text-[80px]">
+            💫
+          </motion.div>
+        )}
       </div>
     </div>
   );

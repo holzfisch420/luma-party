@@ -2,7 +2,7 @@
  * Mini-Rallye – Fahrphysik in Feld-Einheiten (rein, ohne Server – gut testbar).
  * Gas gibt das Auto selbst; links/rechts lenkt, beide zusammen bremsen (langsam: rückwärts).
  */
-import { analyze, getTheme, idx, inside, objAt, objDef, progressAt, solidCell, surfaceAt, tileAt, type Analysis, type RallyeMap, type Theme } from './map';
+import { analyze, DIRS, getTheme, idx, inside, objAt, objDef, progressAt, rotAt, solidCell, surfaceAt, tileAt, type Analysis, type RallyeMap, type Theme } from './map';
 
 export const DT = 1 / 60;
 export const CAR_R = 0.19;
@@ -39,9 +39,22 @@ export interface SimCar {
   surface: string;
   skid: boolean;
   finished: boolean;
+  /** Sprung: verbleibende / gesamte Flugzeit */
+  airT: number;
+  airMax: number;
+  jumpCool: number;
+  /** Dreher nach Treffer (Ölfleck, Rakete, Schockwelle) */
+  spinT: number;
+  spinDir: number;
+  shieldT: number;
+  /** Motorleistung (Computerfahrer-Stärke) */
+  power: number;
 }
 
-export type SimEvent = { t: 'wall'; f: number } | { t: 'sink'; k: 'water' | 'void' | 'lava' } | { t: 'boost' } | { t: 'respawn' } | { t: 'lap'; lap: number };
+/** Höhe über dem Boden (0..1) während eines Sprungs */
+export const airHeight = (c: SimCar) => (c.airT > 0 && c.airMax > 0 ? Math.sin(Math.PI * (1 - c.airT / c.airMax)) : 0);
+
+export type SimEvent = { t: 'jump' } | { t: 'land' } | { t: 'wall'; f: number } | { t: 'sink'; k: 'water' | 'void' | 'lava' } | { t: 'boost' } | { t: 'respawn' } | { t: 'lap'; lap: number };
 
 export class Track {
   readonly theme: Theme;
@@ -59,6 +72,7 @@ export function newCar(x: number, y: number, a: number, m: RallyeMap): SimCar {
   return {
     x, y, a, vx: 0, vy: 0, left: false, right: false, boostT: 0, sinkT: 0, sinkKind: null, hazardT: 0, ghostT: 0,
     lastSafe: idx(m, Math.floor(x), Math.floor(y)), lap: 0, prog: 0, best: 0, progHist: [], wrongWay: false, offroad: false, surface: 'r', skid: false, finished: false,
+    airT: 0, airMax: 0, jumpCool: 0, spinT: 0, spinDir: 1, shieldT: 0, power: 1,
   };
 }
 
@@ -86,7 +100,7 @@ function roundBox(px: number, py: number, h: number, r: number): { d: number; nx
 }
 
 /** Kollisionen mit Objekten und Kartenrand; gibt die Aufprallstärke zurück */
-function collide(c: SimCar, m: RallyeMap): number {
+function collide(c: SimCar, m: RallyeMap, air = false): number {
   let hit = 0;
   const push = (nx: number, ny: number, depth: number) => {
     c.x += nx * depth;
@@ -109,7 +123,7 @@ function collide(c: SimCar, m: RallyeMap): number {
       const y = cy + oy;
       if (!inside(m, x, y)) continue;
       const d = objDef(objAt(m, x, y));
-      if (!d?.hit) continue;
+      if (!d?.hit || (air && d.kind === 'deco')) continue;
       const px = c.x - (x + 0.5);
       const py = c.y - (y + 0.5);
       if (d.hit.t === 'circle') {
@@ -156,7 +170,7 @@ export function respawn(c: SimCar, t: Track) {
     // nur in Richtung befahrbarer, ungefährlicher Felder schauen
     if (surfaceAt(m, t.theme, sx + nx + 0.5, sy + ny + 0.5).hazard || solidCell(m, sx + nx, sy + ny)) continue;
     let gain = v - here;
-    if (!'rcbSs'.includes(tileAt(m, sx + nx, sy + ny))) gain -= 0.5;
+    if (!'rcbSsji'.includes(tileAt(m, sx + nx, sy + ny))) gain -= 0.5;
     if (gain < -t.an.lapLen / 2) gain += t.an.lapLen;
     if (gain > best) {
       best = gain;
@@ -188,6 +202,28 @@ export function stepCar(c: SimCar, t: Track, canDrive: boolean, ev: (e: SimEvent
     return;
   }
   c.ghostT = Math.max(0, c.ghostT - DT);
+  c.shieldT = Math.max(0, c.shieldT - DT);
+  c.jumpCool = Math.max(0, c.jumpCool - DT);
+  if (c.spinT > 0) {
+    c.spinT = Math.max(0, c.spinT - DT);
+    c.a += c.spinDir * 11 * DT;
+  }
+  // in der Luft: keine Kontrolle, keine Gefahren – nur fliegen
+  if (c.airT > 0) {
+    c.airT = Math.max(0, c.airT - DT);
+    c.vx *= 1 - 0.15 * DT;
+    c.vy *= 1 - 0.15 * DT;
+    c.x += c.vx * DT;
+    c.y += c.vy * DT;
+    collide(c, m, true);
+    c.skid = false;
+    if (c.airT === 0) {
+      ev({ t: 'land' });
+      c.jumpCool = 0.3;
+    }
+    trackProgress(c, t, ev, canDrive && !c.finished);
+    return;
+  }
   const s = surfaceAt(m, t.theme, c.x, c.y);
   const ch = tileAt(m, Math.floor(c.x), Math.floor(c.y));
   c.surface = ch;
@@ -196,7 +232,7 @@ export function stepCar(c: SimCar, t: Track, canDrive: boolean, ev: (e: SimEvent
   const fy = Math.sin(c.a);
   let fwd = c.vx * fx + c.vy * fy;
   let lat = -c.vx * fy + c.vy * fx;
-  const drive = canDrive && !c.finished;
+  const drive = canDrive && !c.finished && c.spinT === 0;
   const brake = drive && c.left && c.right;
   if (s.boost && drive) {
     if (c.boostT < BOOST_S - 0.3) ev({ t: 'boost' });
@@ -205,13 +241,13 @@ export function stepCar(c: SimCar, t: Track, canDrive: boolean, ev: (e: SimEvent
   c.boostT = Math.max(0, c.boostT - DT);
   const steering = drive && c.left !== c.right;
   // beim Lenken etwas Tempo verlieren – so passen auch enge Kurven
-  const max = (c.boostT > 0 ? BOOST_MAX : s.max) * (steering ? 0.76 : 1);
+  const max = (c.boostT > 0 ? BOOST_MAX : s.max) * (steering ? 0.76 : 1) * c.power;
   if (brake) {
     if (fwd > 0.3) fwd = Math.max(0, fwd - BRAKE * DT);
     else fwd = Math.max(-REVERSE_MAX, fwd - ACC * 0.5 * DT);
   } else if (drive) {
-    if (fwd < max) fwd = Math.min(max, fwd + (c.boostT > 0 ? BOOST_ACC : ACC) * DT);
-  } else fwd *= 1 - 2.2 * DT;
+    if (fwd < max) fwd = Math.min(max, fwd + (c.boostT > 0 ? BOOST_ACC : ACC * c.power) * DT);
+  } else fwd *= 1 - (c.spinT > 0 ? 3 : 2.2) * DT;
   // zu schnell für den Untergrund: abbremsen
   if (fwd > max) fwd -= (fwd - max) * 3.2 * DT;
   // Lenken (rückwärts umgekehrt)
@@ -220,7 +256,7 @@ export function stepCar(c: SimCar, t: Track, canDrive: boolean, ev: (e: SimEvent
   const steerF = Math.max(0.6, Math.min(1, Math.abs(fwd) / 0.8)) * (fwd >= -0.05 ? 1 : -1);
   c.a += steer * STEER * steerF * DT;
   // Seitenhaftung
-  const grip = c.boostT > 0 ? s.grip * 0.8 : s.grip;
+  const grip = c.spinT > 0 ? 1.5 : c.boostT > 0 ? s.grip * 0.8 : s.grip;
   c.skid = Math.abs(lat) > 1.1 || (brake && fwd > 2);
   lat *= Math.exp(-grip * DT);
   const nfx = Math.cos(c.a);
@@ -231,6 +267,32 @@ export function stepCar(c: SimCar, t: Track, canDrive: boolean, ev: (e: SimEvent
   c.y += c.vy * DT;
   const hit = collide(c, m);
   if (hit > 1.2) ev({ t: 'wall', f: hit });
+  // Sprungschanze: in Schanzenrichtung mit Tempo drauf → abheben
+  const jx = Math.floor(c.x);
+  const jy = Math.floor(c.y);
+  if (tileAt(m, jx, jy) === 'j' && c.jumpCool === 0) {
+    const [dx, dy] = DIRS[rotAt(m, jx, jy)]!;
+    const along = c.vx * dx + c.vy * dy;
+    if (along > 2.2) {
+      const sp = Math.max(Math.hypot(c.vx, c.vy), 5.6 * Math.min(1, c.power + 0.05));
+      // die Schanze richtet das Auto grösstenteils gerade aus
+      const ra = Math.atan2(dy, dx);
+      let da = Math.atan2(c.vy, c.vx) - ra;
+      while (da > Math.PI) da -= 2 * Math.PI;
+      while (da < -Math.PI) da += 2 * Math.PI;
+      const va = ra + da * 0.2;
+      c.vx = Math.cos(va) * sp;
+      c.vy = Math.sin(va) * sp;
+      let fa = c.a - ra;
+      while (fa > Math.PI) fa -= 2 * Math.PI;
+      while (fa < -Math.PI) fa += 2 * Math.PI;
+      c.a = ra + fa * 0.3;
+      c.airMax = c.airT = 0.35 + sp * 0.065;
+      ev({ t: 'jump' });
+      trackProgress(c, t, ev, drive);
+      return;
+    }
+  }
   // Gefahren
   const s2 = surfaceAt(m, t.theme, c.x, c.y);
   if (s2.hazard && c.ghostT <= 0) {
@@ -246,6 +308,11 @@ export function stepCar(c: SimCar, t: Track, canDrive: boolean, ev: (e: SimEvent
   const cx = Math.floor(c.x);
   const cy = Math.floor(c.y);
   if (!s2.hazard && inside(m, cx, cy) && Number.isFinite(t.an.field[idx(m, cx, cy)]!)) c.lastSafe = idx(m, cx, cy);
+  trackProgress(c, t, ev, drive);
+}
+
+/** Fortschritt, Runden und Falschfahrer-Erkennung */
+function trackProgress(c: SimCar, t: Track, ev: (e: SimEvent) => void, drive: boolean) {
   // Fortschritt & Runden
   const p = t.prog(c.x, c.y);
   if (!Number.isNaN(p)) {
@@ -269,7 +336,7 @@ export function carCollisions(cars: SimCar[]): { x: number; y: number; f: number
     for (let j = i + 1; j < cars.length; j++) {
       const a = cars[i]!;
       const b = cars[j]!;
-      if (a.sinkT > 0 || b.sinkT > 0 || a.ghostT > 0 || b.ghostT > 0) continue;
+      if (a.sinkT > 0 || b.sinkT > 0 || a.ghostT > 0 || b.ghostT > 0 || a.airT > 0 || b.airT > 0) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const d = Math.hypot(dx, dy);
