@@ -268,7 +268,7 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
           </div>
         )}
         {priv.out && pub.phase === 'race' && (
-          <div className="pointer-events-none absolute inset-2 grid place-items-center rounded-[1.6rem] bg-black/70 text-center">
+          <div className="pointer-events-none absolute inset-2 grid place-items-center rounded-[1.6rem] bg-[#0b0c12]/95 text-center">
             <div>
               <div className="text-7xl">💥</div>
               <div className="mt-2 text-3xl font-black">Rausgeflogen!</div>
