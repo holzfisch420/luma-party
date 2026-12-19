@@ -82,6 +82,7 @@ export class RallyeScene {
     this.parts = [];
     this.prevCars.clear();
     this.world = null;
+    this.night = null;
     this.emptyBoxes.clear();
     this.staticLayer = null;
     this.skid = null;
@@ -261,6 +262,15 @@ export class RallyeScene {
         this.cheer = Math.max(this.cheer, 1);
         break;
       }
+      case 'ko':
+        this.burst(fx.x, fx.y, 'flame', 50, ['#ffd166', '#ff7b00', '#ff2e00', '#ffffff'], 4.5, 0.16, 0.9);
+        this.burst(fx.x, fx.y, 'smoke', 16, ['#444', '#666', '#222'], 1.6, 0.32, 1.6);
+        this.burst(fx.x, fx.y, 'spark', 24, [color(fx.s), '#ffffff'], 6, 0.07, 0.7);
+        for (let k = 0; k < 2; k++) this.parts.push({ x: fx.x, y: fx.y, vx: 0, vy: 0, life: 0.7 + k * 0.2, max: 0.7 + k * 0.2, size: 2.2 + k, color: k ? color(fx.s) : '#ffd166', kind: 'ring' });
+        this.shake(22);
+        playSfx('explosion-small', { vol: 0.8, rate: 0.75 });
+        playSfx('crash', { vol: 0.5 });
+        break;
       case 'finish': {
         const c = this.carAt(fx.s);
         if (c) {
@@ -384,6 +394,8 @@ export class RallyeScene {
 
     // Partikel (unter den Autos: Staub, Ringe)
     this.stepParticles(dt, false);
+    // Nacht: Dunkelheit mit Scheinwerfern und Laternen
+    if (th.id === 'nacht') this.drawNight(cars, t);
     // Autos (springende obenauf)
     cars.sort((p, q) => p.z - q.z);
     for (const c of cars) {
@@ -451,6 +463,80 @@ export class RallyeScene {
         }
       }
       ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  private night: HTMLCanvasElement | null = null;
+  private lamps: [number, number][] = [];
+
+  private drawNight(cars: CarState[], t: number) {
+    const m = this.map!;
+    const base = this.staticLayer!;
+    if (!this.night || this.night.width !== base.width || this.night.height !== base.height) {
+      this.night = document.createElement('canvas');
+      this.night.width = base.width;
+      this.night.height = base.height;
+      this.lamps = [];
+      for (let i = 0; i < m.objs.length; i++) if (m.objs[i] === 'Q') this.lamps.push([(i % m.w) + 0.5, Math.floor(i / m.w) + 0.5]);
+    }
+    const g = this.night.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, this.night.width, this.night.height);
+    g.fillStyle = 'rgba(3,5,20,0.66)';
+    g.fillRect(0, 0, this.night.width, this.night.height);
+    g.scale(this.cell, this.cell);
+    g.globalCompositeOperation = 'destination-out';
+    const hole = (x: number, y: number, r: number, a = 1) => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(0,0,0,${a})`);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    };
+    for (const [x, y] of this.lamps) hole(x, y, 1.7 + Math.sin(t * 3 + x) * 0.05, 0.95);
+    for (const c of cars) {
+      if (c.flags & FLAG.sink) continue;
+      hole(c.x, c.y, 0.7, 0.8);
+      // Scheinwerfer-Kegel
+      const fx = Math.cos(c.a);
+      const fy = Math.sin(c.a);
+      const L = 3.2;
+      const gr = g.createRadialGradient(c.x + fx * 0.2, c.y + fy * 0.2, 0.1, c.x + fx * 0.2, c.y + fy * 0.2, L);
+      gr.addColorStop(0, 'rgba(0,0,0,0.95)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.moveTo(c.x + fx * 0.2, c.y + fy * 0.2);
+      g.arc(c.x + fx * 0.2, c.y + fy * 0.2, L, c.a - 0.45, c.a + 0.45);
+      g.closePath();
+      g.fill();
+      if (c.flags & FLAG.boost) hole(c.x - fx * 0.4, c.y - fy * 0.4, 0.9, 0.7);
+    }
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.scale(1 / this.cell, 1 / this.cell);
+    ctx.drawImage(this.night, 0, 0);
+    ctx.restore();
+    // warmes Licht obendrauf
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const c of cars) {
+      if (c.flags & FLAG.sink) continue;
+      const fx = Math.cos(c.a);
+      const fy = Math.sin(c.a);
+      const gr = ctx.createRadialGradient(c.x, c.y, 0.1, c.x, c.y, 2.6);
+      gr.addColorStop(0, 'rgba(255,230,160,0.22)');
+      gr.addColorStop(1, 'rgba(255,230,160,0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath();
+      ctx.moveTo(c.x + fx * 0.2, c.y + fy * 0.2);
+      ctx.arc(c.x + fx * 0.2, c.y + fy * 0.2, 2.6, c.a - 0.4, c.a + 0.4);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.restore();
   }

@@ -46,6 +46,8 @@ export const rallyeSettingsSchema = z.object({
   maps: z.array(z.string().max(80)).max(60),
   order: z.enum(['rotation', 'random']),
   collisions: z.boolean(),
+  /** Rennen nach Runden oder K.O. (Letzte/r fliegt bei jeder Runde der Spitze raus) */
+  mode: z.enum(['race', 'ko']),
   /** Extra-Kisten aktiv */
   items: z.boolean(),
   /** Computerfahrer zum Auffüllen */
@@ -56,7 +58,7 @@ export const rallyeSettingsSchema = z.object({
 });
 export type RallyeSettings = z.infer<typeof rallyeSettingsSchema>;
 
-export const DEFAULT_RALLYE_SETTINGS: RallyeSettings = { races: 3, maps: [], order: 'rotation', collisions: true, items: true, cpus: 0, cpuLevel: 'normal', draft: null };
+export const DEFAULT_RALLYE_SETTINGS: RallyeSettings = { races: 3, maps: [], order: 'rotation', collisions: true, mode: 'race', items: true, cpus: 0, cpuLevel: 'normal', draft: null };
 
 export function parseRallyeSettings(raw: unknown): RallyeSettings {
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Partial<RallyeSettings>;

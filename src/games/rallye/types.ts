@@ -20,6 +20,8 @@ export interface RallyeRacer {
   cpu: boolean;
   name: string | null;
   item: ItemKind | null;
+  /** K.O.-Modus: ausgeschieden */
+  out: boolean;
 }
 
 export interface RallyePublic {
@@ -33,6 +35,7 @@ export interface RallyePublic {
   finishDeadline: number | null;
   racers: RallyeRacer[];
   items: boolean;
+  mode: 'race' | 'ko';
   /** Rundenrekord dieser Strecke */
   record: { ms: number; name: string } | null;
 }
@@ -52,6 +55,9 @@ export interface RallyePrivate {
   /** getroffen / geschützt – für Vibration */
   spin: boolean;
   shield: boolean;
+  /** K.O.: ausgeschieden / gerade Letzte/r */
+  out: boolean;
+  danger: boolean;
 }
 
 /** [slot, x·100, y·100, Winkel·1000, Tempo·10, Flags, Sprunghöhe·100] */
@@ -74,7 +80,8 @@ export type RallyeFx =
   | { t: 'hit'; s: number; by: number | null }
   | { t: 'block'; s: number }
   | { t: 'shock'; s: number; x: number; y: number }
-  | { t: 'record'; s: number; ms: number };
+  | { t: 'record'; s: number; ms: number }
+  | { t: 'ko'; s: number; x: number; y: number };
 
 /** Welt-Zustand der Extras: leere Kisten (Feldindex), Ölflecken [x·100, y·100]…, Raketen [x·100, y·100, Winkel·1000]… */
 export interface RallyeWorld {

@@ -242,6 +242,10 @@ Rennspiel von oben für **1–8 Spieler** mit eingebautem **Strecken-Editor** (e
   (oder nach oben wischen). Treffer lassen das Auto mit Sternchen über dem Kopf herumwirbeln.
 - **Computerfahrer:** 0–7 🤖 füllen das Feld bis 8 Autos auf (Stärke Gemütlich/Flott/Profi), setzen selbst Extras
   ein und zählen nicht für die Punkte. Kommt jemand Neues dazu, macht ein Computer Platz.
+- **K.O.-Modus:** statt Runden zu zählen fliegt bei jeder neuen Runde der Spitze das letzte Auto mit einer
+  Explosion raus („K.O.!“-Banner, Letzte/r blinkt rot in der Rangliste, das Handy warnt) – bis nur noch eins übrig ist.
+- **Stadt bei Nacht:** echte Dunkelheit mit Scheinwerferkegeln aller Autos und leuchtenden Laternen.
+- **Siegerpodest:** nach dem letzten Rennen fahren Platz 2, 1 und 3 auf ein Podest, mit Krone und Feuerwerk.
 - **Rundenrekorde:** pro Strecken-Inhalt dauerhaft gespeichert (wird die Strecke geändert, beginnt der Rekord neu).
   Anzeige im Intro und oben im Rennen, „NEUER REKORD!“ mit Feuerwerk.
 - **12 eingebaute Strecken** – eine pro Welt, ein kurzer Sprint und zwei Sprungstrecken (Schanzen-Himmel, Kraterspringen).

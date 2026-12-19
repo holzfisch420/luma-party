@@ -77,6 +77,11 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
         fx.current?.flash('#ffd23f', 0.18);
       }
       if (f.t === 'boom') fx.current?.flash('#ff7b00', 0.12);
+      if (f.t === 'ko') {
+        const r = bySlot(f.s);
+        fx.current?.flash('#ff2e00', 0.35);
+        if (r) setBanner({ id: Date.now(), title: 'K.O.!', sub: `${nameOf(r.playerId)} fliegt raus`, color: CAR_COLORS[f.s % 8]! });
+      }
       if (f.t === 'record') {
         const r = bySlot(f.s);
         if (r) setBanner({ id: Date.now(), title: 'NEUER REKORD!', sub: `${nameOf(r.playerId)} · ${fmtTime(f.ms)}`, color: CAR_COLORS[f.s % 8]! });
@@ -123,6 +128,7 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
   const grace = pub.finishDeadline ? Math.max(0, Math.ceil((pub.finishDeadline - now - offset) / 1000)) : null;
   const ranking = pub.racers.filter((r) => r.inRace).sort((a, b) => a.place - b.place);
   const leaderLap = ranking[0]?.lap ?? 1;
+  const lastAlive = [...ranking].reverse().find((r) => !r.out && !r.finished);
   const total = [...pub.racers].sort((a, b) => b.points - a.points);
   const dark = theme.ground === 'void' || theme.id === 'nacht' || theme.id === 'lava';
 
@@ -147,9 +153,15 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
       {/* Mitte oben: Runde & Zeit */}
       {pub.phase === 'race' && (
         <div className={`absolute left-1/2 top-[1.2vh] z-20 flex -translate-x-1/2 items-center gap-4 rounded-2xl px-5 py-1.5 font-black ${dark ? 'bg-white/10' : 'bg-black/35'} backdrop-blur`}>
-          <span className="text-[3.4vh]">
-            Runde {Math.min(leaderLap, pub.laps)}/{pub.laps}
-          </span>
+          {pub.mode === 'ko' ? (
+            <span className="text-[3.4vh]">
+              💥 K.O. · noch {ranking.filter((r) => !r.out).length}
+            </span>
+          ) : (
+            <span className="text-[3.4vh]">
+              Runde {Math.min(leaderLap, pub.laps)}/{pub.laps}
+            </span>
+          )}
           <span className="text-[2.6vh] tabular-nums text-white/80">{fmtTime(raceMs)}</span>
           {grace !== null && <span className="rounded-lg bg-[#ff4d6d] px-2 text-[2.6vh]">Ziel schliesst in {grace}</span>}
           {pub.record && grace === null && (
@@ -164,8 +176,14 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
       {(pub.phase === 'race' || pub.phase === 'countdown') && (
         <div className="absolute left-[1.2vw] top-[10vh] z-20 flex flex-col gap-[0.6vh]">
           {ranking.map((r) => (
-            <motion.div layout key={r.playerId} className="flex items-center gap-2 rounded-xl bg-black/55 py-[0.5vh] pl-2 pr-3 text-[2vh] font-black backdrop-blur">
-              <span className="w-[2.4vh] text-center tabular-nums">{r.finished ? '🏁' : r.place}</span>
+            <motion.div
+              layout
+              key={r.playerId}
+              animate={pub.mode === 'ko' && pub.phase === 'race' && r === lastAlive ? { backgroundColor: ['rgba(0,0,0,0.55)', 'rgba(255,46,46,0.85)'] } : { backgroundColor: 'rgba(0,0,0,0.55)' }}
+              transition={{ repeat: r === lastAlive ? Infinity : 0, repeatType: 'reverse', duration: 0.45 }}
+              className={`flex items-center gap-2 rounded-xl py-[0.5vh] pl-2 pr-3 text-[2vh] font-black backdrop-blur ${r.out ? 'opacity-45 line-through' : ''}`}
+            >
+              <span className="w-[2.4vh] text-center tabular-nums">{r.finished ? '🏁' : r.out ? '💥' : r.place}</span>
               <span className="h-[2.2vh] w-[0.8vh] rounded-full" style={{ background: CAR_COLORS[r.slot % 8] }} />
               <span className="max-w-[10vw] truncate">{nameOf(r.playerId)}</span>
               <span className="ml-1 text-[1.5vh] text-white/60">{r.finished ? fmtTime(r.finishMs) : `R${r.lap}`}</span>
@@ -191,7 +209,7 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
                 {theme.emoji} {pub.map.name}
               </div>
               <div className="mt-3 text-[2.6vh] font-bold text-white/80">
-                {pub.laps} Runden · {theme.name}
+                {pub.mode === 'ko' ? 'K.O.-Rennen – wer bei der Runde der Spitze Letzte/r ist, fliegt raus' : `${pub.laps} Runden`} · {theme.name}
                 {theme.ground === 'void' ? ' · Nicht runterfallen!' : theme.ground === 'lava' ? ' · Lava ist heiss!' : theme.ground === 'ice' ? ' · Rutschig!' : ''}
               </div>
               <div className="mt-2 flex flex-wrap justify-center gap-2 text-[1.9vh] font-black">
@@ -258,24 +276,76 @@ export function RallyeHostView({ room, state }: HostViewProps<RallyePublic>) {
           <motion.div key={`res-${pub.race}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-30 grid place-items-center bg-black/55 backdrop-blur-sm">
             <div className="w-[min(70vw,900px)] rounded-[3vh] bg-[#11131c]/95 p-[3vh] shadow-2xl ring-4 ring-white/15">
               <div className="mb-[2vh] text-center font-bangers text-[6vh] tracking-wide text-[#ffd166]">{pub.race >= pub.totalRaces ? 'Endstand' : `Ergebnis Rennen ${pub.race}`}</div>
+              {pub.race >= pub.totalRaces && <Podium top={total.slice(0, 3)} nameOf={nameOf} onShow={() => fx.current?.fireworks(8)} />}
               <div className="flex flex-col gap-[0.8vh]">
-                {(pub.race >= pub.totalRaces ? total : ranking).map((r, i) => (
+                {(pub.race >= pub.totalRaces ? total.slice(3) : ranking).map((r, j) => {
+                  const i = pub.race >= pub.totalRaces ? j + 3 : j;
+                  return (
                   <motion.div key={r.playerId} initial={{ x: -60, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.25 + i * 0.12 }} className="flex items-center gap-3 rounded-2xl bg-white/8 px-4 py-[0.9vh] text-[2.8vh] font-black" style={{ background: i === 0 ? 'linear-gradient(90deg,rgba(255,209,102,0.35),rgba(255,255,255,0.05))' : 'rgba(255,255,255,0.06)' }}>
                     <span className="w-[4vh] text-center">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`}</span>
                     <span className="h-[3vh] w-[1vh] rounded-full" style={{ background: CAR_COLORS[r.slot % 8] }} />
                     <span className="flex-1 truncate">{nameOf(r.playerId)}</span>
-                    <span className="text-[2vh] text-white/60">{r.finished ? fmtTime(r.finishMs) : 'nicht im Ziel'}</span>
+                    <span className="text-[2vh] text-white/60">{r.finished ? (pub.mode === 'ko' ? 'überlebt!' : fmtTime(r.finishMs)) : r.out ? '💥 K.O.' : 'nicht im Ziel'}</span>
                     {r.bestLapMs != null && <span className="text-[1.7vh] text-white/50">⏱ {fmtTime(r.bestLapMs)}</span>}
                     <span className="w-[8vh] text-right text-[#06d6a0]">+{r.gained}</span>
                     <span className="w-[8vh] text-right tabular-nums">{r.points}</span>
                   </motion.div>
-                ))}
+                  );
+                })}
               </div>
               <div className="mt-[1.6vh] text-center text-[1.8vh] font-bold text-white/50">{pub.race >= pub.totalRaces ? 'Gleich gibt es die Siegerehrung …' : 'Nächste Strecke wird geladen …'}</div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** Siegerpodest am Ende: Platz 2, 1, 3 fahren hoch */
+function Podium({ top, nameOf, onShow }: { top: RallyeRacer[]; nameOf: (id: string) => string; onShow: () => void }) {
+  useEffect(() => {
+    const id = setTimeout(onShow, 1300);
+    playSfx('fanfare', { vol: 0.55 });
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const order = [1, 0, 2].filter((i) => top[i]);
+  const H = ['17vh', '12vh', '8vh'];
+  const medal = ['🥇', '🥈', '🥉'];
+  return (
+    <div className="mb-[2vh] flex items-end justify-center gap-[1.5vw]">
+      {order.map((i) => {
+        const r = top[i]!;
+        const color = CAR_COLORS[r.slot % 8]!;
+        const delay = i === 0 ? 0.9 : i === 1 ? 0.5 : 0.2;
+        return (
+          <div key={r.playerId} className="flex w-[13vw] flex-col items-center">
+            <motion.div initial={{ y: -60, opacity: 0, scale: 0.5 }} animate={{ y: 0, opacity: 1, scale: 1 }} transition={{ delay: delay + 0.35, type: 'spring', stiffness: 260, damping: 12 }} className="relative mb-[0.6vh] flex flex-col items-center">
+              {i === 0 && (
+                <motion.span animate={{ rotate: [-8, 8] }} transition={{ repeat: Infinity, repeatType: 'reverse', duration: 0.6 }} className="text-[4.5vh] leading-none">
+                  👑
+                </motion.span>
+              )}
+              <svg viewBox="-30 -18 60 36" className="w-[7vh] -rotate-90 drop-shadow-lg">
+                <rect x="-22" y="-17" width="10" height="6" rx="2" fill="#16161d" />
+                <rect x="-22" y="11" width="10" height="6" rx="2" fill="#16161d" />
+                <rect x="10" y="-17" width="10" height="6" rx="2" fill="#16161d" />
+                <rect x="10" y="11" width="10" height="6" rx="2" fill="#16161d" />
+                <rect x="-24" y="-13" width="48" height="26" rx="9" fill={color} stroke="rgba(0,0,0,0.45)" strokeWidth="2" />
+                <rect x="3" y="-10" width="10" height="20" rx="4" fill="#1b2a41" />
+                <rect x="-17" y="-9" width="6" height="18" rx="3" fill="#1b2a41" />
+                <rect x="-10" y="-2.5" width="12" height="5" fill="#ffffff" fillOpacity="0.35" />
+              </svg>
+              <span className="mt-[0.4vh] max-w-[13vw] truncate text-[2.3vh] font-black">{nameOf(r.playerId)}</span>
+              <span className="text-[1.8vh] font-black text-[#06d6a0]">{r.points} Punkte</span>
+            </motion.div>
+            <motion.div initial={{ height: 0 }} animate={{ height: H[i] }} transition={{ delay, type: 'spring', stiffness: 120, damping: 16 }} className="flex w-full items-start justify-center overflow-hidden rounded-t-[1.4vh] pt-[1vh] text-[4.5vh] shadow-inner" style={{ background: `linear-gradient(180deg, ${color}, ${color}99)` }}>
+              {medal[i]}
+            </motion.div>
+          </div>
+        );
+      })}
     </div>
   );
 }

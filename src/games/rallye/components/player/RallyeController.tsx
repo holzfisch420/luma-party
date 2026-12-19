@@ -130,6 +130,10 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
   useEffect(() => {
     if (priv?.spin) haptics.play('error');
   }, [priv?.spin]);
+  useEffect(() => {
+    if (priv?.out) haptics.play('heavy');
+    if (priv?.danger) haptics.play('double');
+  }, [priv?.out, priv?.danger]);
   const useItem = useCallback(() => {
     sendAction('item');
     haptics.play('heavy');
@@ -199,17 +203,23 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
           ? `${secs} …`
           : 'LOS!'
         : pub.phase === 'results'
-          ? me?.finished
+          ? me?.finished || me?.out
             ? `Platz ${me.place} · +${me.gained} Punkte`
             : 'Rennen vorbei'
-          : priv.finished
-            ? `Im Ziel! Platz ${priv.place}`
-            : `Platz ${priv.place}/${priv.racers} · Runde ${priv.lap}/${priv.laps}`;
+          : priv.out
+            ? `💥 K.O. – Platz ${priv.place}`
+            : priv.finished
+              ? pub.mode === 'ko'
+                ? '🏆 Letzte/r übrig!'
+                : `Im Ziel! Platz ${priv.place}`
+              : pub.mode === 'ko'
+                ? `Platz ${priv.place}/${priv.racers}${priv.danger ? ' · LETZTE/R!' : ''}`
+                : `Platz ${priv.place}/${priv.racers} · Runde ${priv.lap}/${priv.laps}`;
 
   return (
     <div className="relative flex h-dvh select-none flex-col overflow-hidden bg-[#11131c] font-sans text-white" style={{ touchAction: 'none' }}>
       {/* Kopf */}
-      <div className="px-4 pb-2 pt-[max(2.4rem,env(safe-area-inset-top))]" style={{ background: `linear-gradient(180deg, ${color}55, transparent)` }}>
+      <div className={`px-4 pb-2 pt-[max(2.4rem,env(safe-area-inset-top))] ${priv.danger ? 'animate-pulse' : ''}`} style={{ background: `linear-gradient(180deg, ${priv.danger ? '#ff2e2e' : color}${priv.danger ? 'cc' : '55'}, transparent)` }}>
         <div className="flex items-center gap-3">
           <div className="grid size-11 shrink-0 place-items-center rounded-xl shadow-lg" style={{ background: color }}>
             <svg viewBox="-30 -18 60 36" className="w-9">
@@ -255,6 +265,15 @@ export function RallyeController({ state, sendAction }: PlayerViewProps<RallyePu
         {priv.items && (
           <div className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center">
             <ItemButton item={priv.item} rollUntil={priv.itemRollUntil} onUse={useItem} />
+          </div>
+        )}
+        {priv.out && pub.phase === 'race' && (
+          <div className="pointer-events-none absolute inset-2 grid place-items-center rounded-[1.6rem] bg-black/70 text-center">
+            <div>
+              <div className="text-7xl">💥</div>
+              <div className="mt-2 text-3xl font-black">Rausgeflogen!</div>
+              <div className="mt-1 font-bold text-white/60">Schau zum Fernseher – Platz {priv.place}</div>
+            </div>
           </div>
         )}
         {priv.spin && (

@@ -334,3 +334,21 @@ describe('Mini-Rallye Schanzen & Extras', () => {
     expect(rec2.get(k)?.name).toBe('Ben');
   });
 });
+
+describe('Mini-Rallye K.O.-Modus', () => {
+  it('bei jeder Runde der Spitze fliegt das letzte Auto raus, bis eins übrig ist', () => {
+    const s = setup(1, { races: 1, maps: ['b:kurz'], mode: 'ko', cpus: 3, items: false });
+    s.engine.start();
+    expect(s.engine.getPublicState().mode).toBe('ko');
+    let guard = 0;
+    while (!s.ended() && guard++ < 20_000) s.advance(50, () => botInput(s.eng.racers.get('p0').car, s.eng.track));
+    expect(s.ended()).toBeTruthy();
+    const racers = [...s.eng.racers.values()] as any[];
+    expect(racers.filter((r) => r.out !== null)).toHaveLength(3);
+    expect(racers.filter((r) => r.finishMs !== null)).toHaveLength(1);
+    const kos = s.events.filter((e) => e.name === 'frame').flatMap((e) => e.payload.fx).filter((f: any) => f.t === 'ko');
+    expect(kos).toHaveLength(3);
+    // Punkte: alle bekommen volle Platzpunkte
+    expect(racers.map((r) => r.gained).sort((a, b) => b - a)).toEqual([10, 8, 6, 5]);
+  });
+});

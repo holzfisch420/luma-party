@@ -9,6 +9,18 @@ export function RallyeSettingsPanel({ settings, onChange, disabled }: SettingsPa
       <SettingRow label="Rennen" hint="So viele Strecken werden nacheinander gefahren">
         <Stepper value={settings.races} min={1} max={8} onChange={(races) => set({ races })} disabled={disabled} />
       </SettingRow>
+      <SettingRow label="Modus" hint="K.O.: Immer wenn die Spitze eine Runde schafft, fliegt das letzte Auto raus">
+        <Segmented
+          layoutId="rallye-mode"
+          value={settings.mode}
+          options={[
+            { value: 'race', label: '🏁 Rennen' },
+            { value: 'ko', label: '💥 K.O.' },
+          ]}
+          onChange={(mode) => set({ mode })}
+          disabled={disabled}
+        />
+      </SettingRow>
       <SettingRow label="Reihenfolge" hint="Wie die gewählten Strecken drankommen">
         <Segmented
           layoutId="rallye-order"

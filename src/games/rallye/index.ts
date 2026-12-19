@@ -29,6 +29,7 @@ export const rallyeModule: ClientGameModule<RallyePublic, RallyePrivate, RallyeS
     'Sprungschanzen: mit Tempo gerade drauf – in der Luft fliegst du über Wasser, Lava und Abgründe. Wer zu langsam oder schräg springt, landet im Nass.',
     'Extra-Kisten ❓ geben ein zufälliges Extra – hinten eher Angriff, vorne eher Verteidigung. Einsetzen mit dem runden Knopf oder nach oben wischen: 🔥 Nitro, 🛢️ Ölfleck (hinter dir), 🚀 Zielrakete (jagt das Auto vor dir), 🛡️ Schild (hält einen Treffer ab), ⚡ Schockwelle (wirbelt alle in der Nähe herum).',
     'Computerfahrer 🤖 füllen das Feld auf (Einstellungen). Kommt jemand Neues dazu, macht ein Computer Platz. Jede Strecke merkt sich den schnellsten Rundenrekord.',
+    'K.O.-Modus (Einstellungen): Immer wenn die Spitze eine neue Runde beginnt, fliegt das letzte Auto raus – wer übrig bleibt, gewinnt.',
     'Wer zuerst alle Runden fährt, gewinnt das Rennen. Punkte je Platz: 10, 8, 6, 5, 4, 3, 2, 1. Nach dem ersten Zieleinlauf bleiben 20 Sekunden.',
     'Im Strecken-Editor malst du auf einem Raster: Strasse, Randsteine, Sand, Wasser, Booster, Schanzen, Extra-Kisten, Start/Ziel, Blöcke in 10 Farben, Tribünen und Deko. Gleiche Teile verbinden sich von selbst.',
   ],
