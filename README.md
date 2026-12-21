@@ -77,7 +77,7 @@ Im Entwicklungsmodus laufen zwei Prozesse: Vite (Frontend, Port 5173) und der Sp
 
 ```bash
 npm run build
-npm start          # Port 3000, mit PORT=… änderbar
+npm start          # Port 3000, mit PORT=… änderbar (startet den gebündelten Server aus build/)
 ```
 
 Der Server liefert dann das gebaute Frontend aus und gibt die LAN-Adressen für die Smartphones in der Konsole aus.
